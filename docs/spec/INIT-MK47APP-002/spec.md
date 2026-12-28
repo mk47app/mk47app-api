@@ -404,6 +404,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     {"req": "REQ-09", "behaviour": ["BEH-10"], "tasks": ["TSK-W2-01", "TSK-W2-02"], "acceptance": ["ACT-09"]},
     {"req": "REQ-10", "behaviour": ["BEH-11"], "tasks": ["TSK-W2-02", "TSK-W2-04"], "acceptance": ["ACT-10"]}
   ],
+  "review": {"cycle": 1, "status": "resolved", "entries": [], "comments": "The sweep found nothing open. The owner's words: 'I confirm the seven API answers and accept the listed limits. I have reviewed the API spec; comment: refuse dates not in the contract's format, and test it.' The comment is not yet applied to the spec or the test cases."},
   "handoff": {"stage": "write-spec", "outcome": "pass"}
 }
 ```

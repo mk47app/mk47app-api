@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-28
 concern: security-model
 decision-makers: tech-lead
@@ -66,5 +66,5 @@ unexpired and naming the configured operator is accepted, and the service does n
 ## More Information
 
 REQ-08, REQ-09, contract CTR-01, spec decision SDC-02, question Q1. The answer to Q1 was given by someone acting for
-the tech lead, so this record stays proposed until the tech lead confirms it. The 12-hour lifetime is an assumption
+the tech lead, and the tech lead confirmed it on 2026-12-28. The 12-hour lifetime is an assumption
 (ASM-25), to be settled again before real shops or staff use the product.
