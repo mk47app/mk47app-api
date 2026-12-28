@@ -253,7 +253,7 @@ Version 1 is the first version of this interface: there is no previous version t
 
 - the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED (INVALID_REQUEST comes from question Q5), the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times: these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes.
 - question Q5 (requests that break the rules, answered INVALID_REQUEST) was answered by someone acting, not by the owner: the answer is provisional until the owner decides it.
-- the consumer's fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the renewed fit question (Q6) is open: this version is not signed off by mk47app-console.
+- the consumer's first fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the owner answered the renewed fit question (Q6) with 'A' (fits), relayed by the coordinator, after being shown a shorter plain-language version of the question, not the recorded body: the fit sign-off covers the INVALID_REQUEST refusal and the late repeat as that shorter version described them, not the author's readings listed below.
 - read from the solution's sentence that a repeat of a kept attempt is answered as recorded: it also comes before the date refusals: a repeat after the end date has passed is answered recorded.
 - details of question Q5's answer are the author's reading: null is a value of the wrong type, a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat: for the review to check.
 - a sign-in body that is not JSON, or a value that is not a string, is read as the wrong or missing value of question Q2: answered 401; for the review to check.
@@ -262,8 +262,8 @@ Version 1 is the first version of this interface: there is no previous version t
 - no one is named to set up the test operator, and its username and password are not set: the sign-in values in the examples are made up; a replay needs the values that are set up.
 - requirement REQ-05 is not met when an offer is kept in time and the reply does not reach the operator's screen; the owner accepted this miss for this item (solution question log Q5): a consumer that reports failure for a missing reply can be wrong; a repeat with nothing changed is answered as recorded.
 - nobody has checked that mk47app-api's clock is not reset between a reply and the next attempt; the owner accepted this for this item only until release: if false, an offer can be refused in time or kept after the operator was told it failed.
-- the consumer mk47app-console has no application code yet: no call site could be read; the fields rest on the solution and on the consumer's fit answer (Q4).
-- this run had the bot team's rules file, CLAUDE.md in the folder above the repos, and messages from the coordinator session in context; they are outside the read scope and so are not in the read list: the content rests on them only through question Q5's recorded answer.
+- the consumer mk47app-console has no application code yet: no call site could be read; the fields rest on the solution and on the consumer's fit answers (Q4, Q6).
+- this run had the bot team's rules file, CLAUDE.md in the folder above the repos, and messages from the coordinator session in context; they are outside the read scope and so are not in the read list: the content rests on them only through the recorded answers to questions Q5 and Q6.
 
 ## manifest
 
@@ -298,7 +298,7 @@ Version 1 is the first version of this interface: there is no previous version t
     {
       "source": "author",
       "what": "the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED (INVALID_REQUEST comes from question Q5), the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times",
-      "effect": "these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes"
+      "effect": "these are the author's wire choices; the consumer's fit answers (Q4, Q6) listed the things wrong in words, not as codes"
     },
     {
       "source": "contract-questions",
@@ -307,8 +307,8 @@ Version 1 is the first version of this interface: there is no previous version t
     },
     {
       "source": "contract-questions",
-      "what": "the consumer's fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the renewed fit question (Q6) is open",
-      "effect": "this version is not signed off by mk47app-console"
+      "what": "the consumer's first fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the owner answered the renewed fit question (Q6) with 'A' (fits), relayed by the coordinator, after being shown a shorter plain-language version of the question, not the recorded body",
+      "effect": "the fit sign-off covers the INVALID_REQUEST refusal and the late repeat as that shorter version described them, not the author's readings listed below"
     },
     {
       "source": "author",
@@ -355,12 +355,12 @@ Version 1 is the first version of this interface: there is no previous version t
     {
       "source": "author",
       "what": "the consumer mk47app-console has no application code yet",
-      "effect": "no call site could be read; the fields rest on the solution and on the consumer's fit answer (Q4)"
+      "effect": "no call site could be read; the fields rest on the solution and on the consumer's fit answers (Q4, Q6)"
     },
     {
       "source": "author",
       "what": "this run had the bot team's rules file, CLAUDE.md in the folder above the repos, and messages from the coordinator session in context; they are outside the read scope and so are not in the read list",
-      "effect": "the content rests on them only through question Q5's recorded answer"
+      "effect": "the content rests on them only through the recorded answers to questions Q5 and Q6"
     }
   ],
   "read": [
@@ -661,7 +661,7 @@ Version 1 is the first version of this interface: there is no previous version t
   ],
   "handoff": {
     "stage": "write-contract",
-    "outcome": "needs-input"
+    "outcome": "pass"
   }
 }
 ```
