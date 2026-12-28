@@ -655,6 +655,17 @@ Version 1 is the first version of this interface: there is no previous version t
       "shown_false_by": "an offer is kept after the console reported failure for lateness, or an attempt sent in time is refused as late"
     }
   ],
+  "review": {
+    "cycle": 1,
+    "status": "resolved",
+    "entries": [],
+    "comments": [
+      "The sweep (prayog lint contract_gaps) found nothing. The coordinator asked the owner to confirm the review and listed three gaps that do not block, given below; the owner replied, relayed by the coordinator: 'I have nothing further on contract CTR-01. Open the pull request once the review passes.'",
+      "A request to record with no token at all has no stated answer.",
+      "The contract lists no reply for a sign-in that mk47app-api cannot complete.",
+      "A new attempt that is both past keep_by and refused for another reason is answered 422: only contract.md gives that order, and openapi.yaml is silent."
+    ]
+  },
   "handoff": {
     "stage": "write-contract",
     "outcome": "pass"
