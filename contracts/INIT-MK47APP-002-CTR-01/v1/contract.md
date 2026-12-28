@@ -252,10 +252,9 @@ Version 1 is the first version of this interface: there is no previous version t
 ## callouts
 
 - the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED (INVALID_REQUEST comes from question Q5), the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times: these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes.
-- question Q5 (requests that break the rules, answered INVALID_REQUEST) was answered by someone acting, not by the owner: the answer is provisional until the owner decides it.
 - the consumer's first fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the owner answered the renewed fit question (Q6) with 'A' (fits), relayed by the coordinator, after being shown a shorter plain-language version of the question, not the recorded body: the fit sign-off covers the INVALID_REQUEST refusal and the late repeat as that shorter version described them, not the author's readings listed below.
 - read from the solution's sentence that a repeat of a kept attempt is answered as recorded: it also comes before the date refusals: a repeat after the end date has passed is answered recorded.
-- details of question Q5's answer are the author's reading: null is a value of the wrong type, a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat: for the review to check.
+- details of question Q5's answer are the author's reading: a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat: for the review to check. That null is a value of the wrong type is no longer a reading: the owner confirmed it (decision packet Q2).
 - a sign-in body that is not JSON, or a value that is not a string, is read as the wrong or missing value of question Q2: answered 401; for the review to check.
 - Q3 settles that a shop of only spaces is a missing part; this version reads items, price_or_discount and conditions the same way: an author's reading of requirement REQ-02, for the review to check.
 - the preloaded test shop has no stated name: the shop name in the examples (Test Shop) is illustrative; a replay needs the name that is preloaded.
@@ -302,11 +301,6 @@ Version 1 is the first version of this interface: there is no previous version t
     },
     {
       "source": "contract-questions",
-      "what": "question Q5 (requests that break the rules, answered INVALID_REQUEST) was answered by someone acting, not by the owner",
-      "effect": "the answer is provisional until the owner decides it"
-    },
-    {
-      "source": "contract-questions",
       "what": "the consumer's first fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the owner answered the renewed fit question (Q6) with 'A' (fits), relayed by the coordinator, after being shown a shorter plain-language version of the question, not the recorded body",
       "effect": "the fit sign-off covers the INVALID_REQUEST refusal and the late repeat as that shorter version described them, not the author's readings listed below"
     },
@@ -317,8 +311,8 @@ Version 1 is the first version of this interface: there is no previous version t
     },
     {
       "source": "author",
-      "what": "details of question Q5's answer are the author's reading: null is a value of the wrong type, a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat",
-      "effect": "for the review to check"
+      "what": "details of question Q5's answer are the author's reading: a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat",
+      "effect": "for the review to check; that null is a value of the wrong type is no longer a reading: the owner confirmed it (decision packet Q2)"
     },
     {
       "source": "author",
@@ -368,6 +362,7 @@ Version 1 is the first version of this interface: there is no previous version t
     "../mk47app-meta/docs/prd/INIT-MK47APP-002.md",
     "docs/contracts/INIT-MK47APP-002/CTR-01-questions.md",
     "docs/contracts/INIT-MK47APP-002/CTR-01-review.md",
+    "docs/contracts/INIT-MK47APP-002/CTR-01-decisions.md",
     ".claude/skills/write-contract/SKILL.md",
     ".claude/skills/write-contract/references/contract-schema.md",
     "constitution/http-api-conventions.mdc",
@@ -642,6 +637,7 @@ Version 1 is the first version of this interface: there is no previous version t
   ],
   "spec": "contracts/INIT-MK47APP-002-CTR-01/v1/openapi.yaml",
   "breaking": false,
+  "folded": ["Q1", "Q2", "Q3", "Q4"],
   "assumptions": [
     {
       "id": "ASM-18",
