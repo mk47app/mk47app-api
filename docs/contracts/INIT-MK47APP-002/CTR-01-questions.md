@@ -150,7 +150,7 @@ on-behalf-of: kmanoj845
 - raiser: tech-lead
 - blocks: true
 - kind: contract-fit
-- answer: Fits: the changed version 1 serves the console's use
+- answer: A. Fits: the changed version 1 serves the console's use
 - answered-by: owner
 - round: 2
 - applies-to: 1

@@ -15,7 +15,7 @@ on-behalf-of: kmanoj845
 
 # Decisions — INIT-MK47APP-002
 
-- status: awaiting-owner
+- status: resolved
 - cycle: 1
 - checked-at: 2026-12-28T15:50:58Z
 
@@ -37,7 +37,8 @@ on-behalf-of: kmanoj845
 - raiser: tech-lead
 - blocks: true
 - kind: contract-scope
-- answer: 
+- answer: A. Contract CTR-01 answers an attempt with 200 (recorded, including a repeat of an attempt already kept), 422 (refused), 401 (token refused or expired) or 503 (failed, including past the latest time, with nothing kept). Each has one JSON body holding `outcome`, `problems` and `server_time`. `problems` lists every thing wrong, each with a code, and the part where one applies. The 401 body uses the code `UNAUTHORIZED`. (The owner confirmed all four in one message: "I confirm all four contract choices: the reply format, refusing broken requests including null values as invalid request, sign-in with a username and password, and stating the shop by name.")
+- answered-by: owner
 - round: 1
 - applies-to: 1
 - targets: I1
@@ -62,7 +63,8 @@ on-behalf-of: kmanoj845
 - raiser: tech-lead
 - blocks: true
 - kind: contract-scope
-- answer: 
+- answer: B. A signed-in attempt that breaks the contract's own rules for what is sent is answered 422, outcome `refused`, with exactly one problem, code `INVALID_REQUEST`, no `part`, and `server_time`. Nothing from that sending is recorded, and an offer already kept under the same `attempt_id` stays as it was. This covers a body that is not JSON, an `attempt_id` or `keep_by` that is absent or malformed, a value of the wrong type, a stock statement outside the two, and an `attempt_id` under which a different offer is already kept. mk47app-console shows message MSG-05 (not recorded, try again). Cases that already have an answer keep it: an absent, empty or only-spaces part, neither or both stock statements, and a start or end date that is not a real date stay `MISSING_PART`; an absent or false confirmation stays `AGREEMENT_NOT_CONFIRMED`; a refused or expired token stays 401; a valid attempt past `keep_by` stays 503. (The owner confirmed all four in one message: "I confirm all four contract choices: the reply format, refusing broken requests including null values as invalid request, sign-in with a username and password, and stating the shop by name.")
+- answered-by: owner
 - round: 1
 - applies-to: 1
 - targets: I2
@@ -86,7 +88,8 @@ on-behalf-of: kmanoj845
 - raiser: tech-lead
 - blocks: true
 - kind: contract-scope
-- answer: 
+- answer: A. The test operator signs in with a `username` and a `password`, both set up in advance for the one test operator. mk47app-api answers 200 with a signed token and `server_time`. If either value is wrong or missing, it answers 401 with `UNAUTHORIZED` and `server_time`, without saying which value was wrong. The username is a made-up test identity, never a real person's name. (The owner confirmed all four in one message: "I confirm all four contract choices: the reply format, refusing broken requests including null values as invalid request, sign-in with a username and password, and stating the shop by name.")
+- answered-by: owner
 - round: 1
 - applies-to: 1
 - targets: I1
@@ -110,7 +113,8 @@ on-behalf-of: kmanoj845
 - raiser: tech-lead
 - blocks: true
 - kind: contract-scope
-- answer: 
+- answer: A. The attempt's `shop` field carries the shop's name as the operator typed it. mk47app-api matches it to the preloaded test shop's name, ignoring letter case and spaces at either end. Any other name is answered 422, with a problem in `problems` that says the shop is unknown and names the part `shop`, alongside any other thing wrong. A `shop` that is absent, empty or only spaces is a missing part, not an unknown shop. The matching only decides which shop is meant: the offer is recorded for that shop, and the parts are kept exactly as stated. Nothing is recorded when the attempt is refused. (The owner confirmed all four in one message: "I confirm all four contract choices: the reply format, refusing broken requests including null values as invalid request, sign-in with a username and password, and stating the shop by name.")
+- answered-by: owner
 - round: 1
 - applies-to: 1
 - targets: I1
