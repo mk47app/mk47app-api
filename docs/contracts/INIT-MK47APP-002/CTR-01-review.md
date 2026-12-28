@@ -14,7 +14,7 @@ contributors: none
 model: claude-opus-5-6
 ---
 
-# Contract review — INIT-MK47APP-002 CTR-01 v1, round 3
+# Contract review — INIT-MK47APP-002 CTR-01 v1, round 4
 
 ## rows
 
@@ -26,27 +26,20 @@ model: claude-opus-5-6
 | I4 compatibility | PASS | "Version 1 is the first version of this interface: there is no previous version to compare with." | The integration branch holds no contract, and the solution names version 1, not breaking. |
 | I5 boundary | PASS | "signed; sent back as a Bearer token; the consumer does not read its content" | No table, class or internal name is promised. The programme's settings name no API style ruleset. The writes take one JSON body, as `constitution/http-api-conventions.mdc` asks. |
 
-### What the author has to do (from the decision packet, not from a row)
+### What round 3 asked for
 
-The owner has answered all four entries of `CTR-01-decisions.md`, in one message in their own words. Every answer keeps the option given for them, and the contract already says what each answer says.
+All three points are done, in `contract.md` only; the spec is unchanged since round 3.
 
-| Entry | Compared with the contract | To do |
-|---|---|---|
-| Q1, the reply format | same | list in `folded` |
-| Q2, a request that breaks the rules | same rule. The owner's words add "including null values as invalid request", which the provisional answer did not say; `contract.md` line 37 already says it | list in `folded`, and correct the callouts below |
-| Q3, username and password | same | list in `folded` |
-| Q4, the shop by name | same | list in `folded` |
-
-1. `contract.md`, manifest: add `"folded": ["Q1", "Q2", "Q3", "Q4"]`. The check refuses a pass without it (see callouts).
-2. `contract.md` line 255 and manifest lines 303 to 307: the callout says question Q5's answer "is provisional until the owner decides it". The owner has decided it.
-3. `contract.md` line 258 and manifest lines 318 to 322: the callout lists null among the author's readings. The owner has confirmed null; the other readings in it stay the author's.
+1. `folded` lists Q1 to Q4 (`contract.md` line 640). By script, each owner answer in `CTR-01-decisions.md` is the provisional text with an option letter and the owner's confirmation added, so no field, error, example or rule had to change.
+2. The callout that called question Q5's answer provisional is gone.
+3. Null is no longer listed as the author's reading; the callout says the owner confirmed it.
 
 ### Notes (no row fails on these)
 
-- The contract says what happens to a refused or expired token, but not to a request with no token at all. The spec requires the token, and the console always sends one, so no consumer is stopped. Saying that a missing token is also answered 401 would keep the build of mk47app-api from choosing another status.
+- A request with no token at all has no stated answer (see callouts).
 - A new attempt that is both past `keep_by` and refused for another reason is answered 422. Only `contract.md` line 35 gives that order; the spec is silent.
 - The contract lists no reply for a sign-in that mk47app-api cannot complete, and the PRD has no message for it. The console has to treat it as any failed call.
-- The author's other readings (a repeated stock statement, exact comparison, the order of answers, a sign-in body that is not JSON, only spaces in a part, a repeat after the end date) agree with the signed papers or are not covered by them. None contradicts them.
+- The author's readings left for this review (a repeated stock statement, exact comparison, the order of answers, a sign-in body that is not JSON, only spaces in a part, a repeat after the end date) agree with the signed papers or are not covered by them. None contradicts them.
 - Access and input: `recordOffer` needs the token, a refused sign-in does not say which value was wrong, no reply gives an offer back, and the examples hold made-up values only. No part has an upper length, as the PRD decides, so the limit on the size of a request is left to the build.
 
 ## consumers
@@ -57,23 +50,21 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
 
 ## callouts
 
-- The contract is not signed yet: this review holds for commit 09c1187 only; the contract and the spec are unchanged since commit 416c8e7.
-- The owner resolved the four entries of CTR-01-decisions.md in their own words, and the contract's manifest has no `folded` list: the outcome is findings although every row passes; the words confirm the answers given for the owner, so no field, error, example or rule has to change.
-- The provisional answers in CTR-01-decisions.md carry no option letter and the owner's answers do; prayog check compares the letters, so it counts all four as changed: a pass is refused (wrong-next-step) until the contract lists Q1 to Q4 in `folded`; the packet was not edited to get past this.
-- The contract still says question Q5 "was answered by someone acting, not by the owner" and is provisional, and that null is the author's reading; the owner has since answered both: the gate would print a risk that no longer exists; the author corrects these callouts in the fold.
-- Mk47app-console has no code or spec to read: row I1 rests on the signed solution, the PRD and the fit answers Q4 and Q6.
+- The contract is not signed yet: this review holds for commit 2812d6f only.
+- mk47app-console has no code or spec to read: row I1 rests on the signed solution, the PRD and the fit answers Q4 and Q6.
 - The contract says the owner answered the renewed fit question Q6 after being shown a shorter version of it, without the author's readings: of those readings the owner has since confirmed null only; a repeated stock statement, exact comparison and the order of answers are first tested by the build of mk47app-console.
+- Neither the contract nor the spec says what a request to record with no token at all is answered: the console always sends a token, so no consumer is stopped; the spec of mk47app-api has to settle it, and 401 as for a refused token is the reading that fits requirement REQ-08.
 - ASM-18: nobody has checked that mk47app-api's clock is not reset between a reply and the next attempt; the owner accepted this until release: as the contract says: an offer can be refused in time, or kept after the operator was told it failed.
-- The spec was parsed and compared by script and read against the schemas; no OpenAPI validator was run: a fault only such a tool finds would not be seen here.
+- The spec was parsed and compared by script and read against the schemas; no OpenAPI or JSON Schema validator was available: a fault only such a tool finds would not be seen here.
 - The brief was the fixed one, but the runtime also put in context the bot team's rules file, the user's own rules and messages copied from the coordinator session, one with the same words the decision packet quotes from the owner: no verdict rests on them; the owner's answers are taken from CTR-01-decisions.md.
-- Two things outside the read scope were read: the check's own code (contract_review.py, _judge.py and _loops.py in prayog-skills), to find why a pass is refused, and write-contract's contract-schema.md, for the `folded` key; the contract's own path cannot go in the read list, as round 1 found (borrowed-answer): both are named here only and no row rests on them; the contract was read in full and is recorded in sources.
+- The contract's own path is not in the read list, because the check refuses it there (borrowed-answer, found in round 1): the contract was read in full and is recorded in sources.
 
 ## recommendation
 
-**findings** — the contract goes back to its author for the fold only. No row fails.
+**pass** — the contract can go to its pull request.
 
-1. I1 to I5 pass; no field, error, example or rule has to change.
-2. the owner answered packet entries Q1 to Q4 in their own words and the contract has not folded them: list all four in `folded`, and correct the callouts that still call question Q5 provisional and null the author's reading.
+1. I1 to I5 pass.
+2. The owner resolved packet entries Q1 to Q4 and the contract lists all four in `folded`; its rules say what each answer says.
 
 ## manifest
 
@@ -83,13 +74,13 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
   "contract": "CTR-01",
   "api": "mk47app-api",
   "version": 1,
-  "round": 3,
+  "round": 4,
   "sources": [
     {
       "artifact": "contract",
       "repo": "mk47app/mk47app-api",
       "path": "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
-      "commit": "09c1187961faf03a52ab5bb66cfbf096507afa78",
+      "commit": "2812d6fb89111acdebb5f43f5ecdb2677c1960d4",
       "status": "unsigned"
     },
     {
@@ -104,22 +95,7 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     {
       "source": "contract",
       "what": "the contract is not signed yet",
-      "effect": "this review holds for commit 09c1187 only; the contract and the spec are unchanged since commit 416c8e7"
-    },
-    {
-      "source": "contract-decisions",
-      "what": "the owner resolved the four entries of CTR-01-decisions.md in their own words, and the contract's manifest has no `folded` list",
-      "effect": "the outcome is findings although every row passes; the words confirm the answers given for the owner, so no field, error, example or rule has to change"
-    },
-    {
-      "source": "contract-decisions",
-      "what": "the provisional answers in CTR-01-decisions.md carry no option letter and the owner's answers do; prayog check compares the letters, so it counts all four as changed",
-      "effect": "a pass is refused (wrong-next-step) until the contract lists Q1 to Q4 in `folded`; the packet was not edited to get past this"
-    },
-    {
-      "source": "contract",
-      "what": "the contract still says question Q5 \"was answered by someone acting, not by the owner\" and is provisional, and that null is the author's reading; the owner has since answered both",
-      "effect": "the gate would print a risk that no longer exists; the author corrects these callouts in the fold"
+      "effect": "this review holds for commit 2812d6f only"
     },
     {
       "source": "consumer",
@@ -132,13 +108,18 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
       "effect": "of those readings the owner has since confirmed null only; a repeated stock statement, exact comparison and the order of answers are first tested by the build of mk47app-console"
     },
     {
+      "source": "contract",
+      "what": "neither the contract nor the spec says what a request to record with no token at all is answered",
+      "effect": "the console always sends a token, so no consumer is stopped; the spec of mk47app-api has to settle it, and 401 as for a refused token is the reading that fits requirement REQ-08"
+    },
+    {
       "source": "assumption",
       "what": "ASM-18: nobody has checked that mk47app-api's clock is not reset between a reply and the next attempt; the owner accepted this until release",
       "effect": "as the contract says: an offer can be refused in time, or kept after the operator was told it failed"
     },
     {
       "source": "judge",
-      "what": "the spec was parsed and compared by script and read against the schemas; no OpenAPI validator was run",
+      "what": "the spec was parsed and compared by script and read against the schemas; no OpenAPI or JSON Schema validator was available",
       "effect": "a fault only such a tool finds would not be seen here"
     },
     {
@@ -148,8 +129,8 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     },
     {
       "source": "judge",
-      "what": "two things outside the read scope were read: the check's own code (contract_review.py, _judge.py and _loops.py in prayog-skills), to find why a pass is refused, and write-contract's contract-schema.md, for the `folded` key; the contract's own path cannot go in the read list, as round 1 found (borrowed-answer)",
-      "effect": "both are named here only and no row rests on them; the contract was read in full and is recorded in sources"
+      "what": "the contract's own path is not in the read list, because the check refuses it there (borrowed-answer, found in round 1)",
+      "effect": "the contract was read in full and is recorded in sources"
     }
   ],
   "read": [
@@ -227,15 +208,20 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
       "round": 2,
       "action": "pass",
       "failed": []
+    },
+    {
+      "round": 3,
+      "action": "findings",
+      "failed": []
     }
   ],
   "carried": [],
   "recommend": {
-    "action": "findings",
+    "action": "pass",
     "reasons": [
       {
         "id": "1",
-        "text": "I1 to I5 pass; no field, error, example or rule has to change",
+        "text": "I1 to I5 pass",
         "rows": [
           "I1",
           "I2",
@@ -246,7 +232,7 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
       },
       {
         "id": "2",
-        "text": "the owner answered packet entries Q1 to Q4 in their own words and the contract has not folded them: list all four in `folded`, and correct the callouts that still call question Q5 provisional and null the author's reading",
+        "text": "the owner resolved packet entries Q1 to Q4 and the contract lists all four in folded; its rules say what each answer says",
         "rows": [
           "I2"
         ]
@@ -255,7 +241,15 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
   },
   "handoff": {
     "stage": "review-contract",
-    "outcome": "findings"
+    "outcome": "pass",
+    "forge": {
+      "title": "contract: INIT-MK47APP-002 CTR-01 v1",
+      "body-from": "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
+      "comment-from": "docs/contracts/INIT-MK47APP-002/CTR-01-review.md",
+      "includable": [
+        "contracts/INIT-MK47APP-002-CTR-01/v1/"
+      ]
+    }
   }
 }
 ```
