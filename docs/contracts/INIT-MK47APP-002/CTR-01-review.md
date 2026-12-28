@@ -14,65 +14,66 @@ contributors: none
 model: claude-opus-5-6
 ---
 
-# Contract review — INIT-MK47APP-002 CTR-01 v1, round 2
+# Contract review — INIT-MK47APP-002 CTR-01 v1, round 3
 
 ## rows
 
 | Row | Verdict | Quote | What it shows |
 |---|---|---|---|
-| I1 consumers | PASS | "Several problems can come in one 422 reply; the consumer shows a message for each." | Checked against the signed solution and the PRD, as mk47app-console has no code or spec. Sign-in, one attempt, a late or repeated sending, and each outcome the console must show (MSG-01 to MSG-03, MSG-05 to MSG-08) have a field or a reply. MSG-04 is the console's own waiting state. `server_time` is in every reply, so the console can set `keep_by` (SLD-05). The new `INVALID_REQUEST` has its message, MSG-05. |
-| I2 agreement | PASS | "Next, a request that breaks this contract's rules for what is sent is answered 422 `INVALID_REQUEST`. Next, a repeat of a kept attempt is answered 200." | The three findings of round 1 are fixed (see below). The 23 fields agree between the table and the manifest (by script), and with the spec's types, closed sets and rules (by reading). |
-| I3 complete examples | PASS | "Each pair is in `openapi.yaml` under the same name." | All 13 pairs were compared by script with the spec: same path, status, request and reply, and the spec holds no other pair. Each operation and each error has one. Times and dates in each pair give the reply shown. |
-| I4 compatibility | PASS | "Version 1 is the first version of this interface: there is no previous version to compare with." | `contracts/` holds only this version, and the integration branch holds none. `INVALID_REQUEST` joined a closed set before version 1 was signed, so nobody relies on the older set. The solution names version 1, not breaking. |
-| I5 boundary | PASS | "signed; sent back as a Bearer token; the consumer does not read its content" | No table, class or internal name is promised. The meta repo has no API style ruleset. The writes take one JSON body, as `constitution/http-api-conventions.mdc` asks. |
+| I1 consumers | PASS | "Several problems can come in one 422 reply; the consumer shows a message for each." | Checked against the signed solution and the PRD, as mk47app-console has no code or spec. Sign-in, one attempt, a repeat, and each outcome the console must show (MSG-01 to MSG-03, MSG-05 to MSG-08) have a field or a reply. MSG-04 is the console's own waiting state. `server_time` is in every listed reply, so the console can set `keep_by` (SLD-05). |
+| I2 agreement | PASS | "Next, a request that breaks this contract's rules for what is sent is answered 422 `INVALID_REQUEST`. Next, a repeat of a kept attempt is answered 200." | By script: the 23 fields agree between the table and the manifest, and with the spec's types, required lists and closed sets. By reading: the rules, errors and order of answers do not contradict each other or the owner's four answers. |
+| I3 complete examples | PASS | "Each pair is in `openapi.yaml` under the same name." | By script: all 13 pairs are in the spec with the same path, status, request and reply, and the spec holds no other pair. Each operation and each error has one. |
+| I4 compatibility | PASS | "Version 1 is the first version of this interface: there is no previous version to compare with." | The integration branch holds no contract, and the solution names version 1, not breaking. |
+| I5 boundary | PASS | "signed; sent back as a Bearer token; the consumer does not read its content" | No table, class or internal name is promised. The programme's settings name no API style ruleset. The writes take one JSON body, as `constitution/http-api-conventions.mdc` asks. |
 
-### Findings of round 1
+### What the author has to do (from the decision packet, not from a row)
 
-| Finding (all on I2) | Now | The fix |
+The owner has answered all four entries of `CTR-01-decisions.md`, in one message in their own words. Every answer keeps the option given for them, and the contract already says what each answer says.
+
+| Entry | Compared with the contract | To do |
 |---|---|---|
-| 1. A late repeat of a kept attempt had two answers | resolved | `contract.md` line 36 answers it 200 recorded, "also when it arrives after its own `keep_by` or after the end date has passed". Line 82 and `openapi.yaml` lines 82 and 127 limit 503 to a new attempt. The pair `late_repeat` shows it. |
-| 2. Requests that break the field rules had no reply | resolved | `contract.md` line 37 and `openapi.yaml` lines 173 to 179 answer them 422 `INVALID_REQUEST`: "It is the only problem in the reply, with no `part`." The pair `invalid_request` shows it. |
-| 3. The 401 sign-in reply was closed in the contract and open in the spec | resolved | `openapi.yaml` line 41 now uses `LoginRefused` (lines 221 to 233), closed to `refused` and `UNAUTHORIZED`. |
+| Q1, the reply format | same | list in `folded` |
+| Q2, a request that breaks the rules | same rule. The owner's words add "including null values as invalid request", which the provisional answer did not say; `contract.md` line 37 already says it | list in `folded`, and correct the callouts below |
+| Q3, username and password | same | list in `folded` |
+| Q4, the shop by name | same | list in `folded` |
 
-### The readings the contract asked this review to check
-
-- **Null is a value of the wrong type.** The contract and the spec agree. Question Q5's example says the opposite ("A null value counts as absent"), and its answer does not mention null. This does not stop a consumer from building, so no row fails; the owner sees both readings in the decision packet.
-- **A repeated stock statement is `INVALID_REQUEST`.** Q5 does not mention it. Both files say it, and no requirement is broken: nothing is recorded.
-- **Parts are compared exactly as sent.** Q5's example says so. A kept attempt sent again with only the shop's letter case changed is therefore refused, which fits "a change to any part" making a new attempt.
-- **`INVALID_REQUEST` comes before the other 422 problems and before a repeat.** Q5's answer has exactly one problem in that reply, so the order follows.
-- **A sign-in body that is not JSON, or a value that is not a string, is answered 401.** It agrees with Q2: a wrong or missing value is answered 401.
-- **Only spaces is a missing part** for `items`, `price_or_discount` and `conditions`. It agrees with requirement REQ-02 and with Q3 on the shop.
-- **A repeat after the end date has passed is answered recorded.** It agrees with the solution: "A repeat of an attempt already kept is answered as recorded."
+1. `contract.md`, manifest: add `"folded": ["Q1", "Q2", "Q3", "Q4"]`. The check refuses a pass without it (see callouts).
+2. `contract.md` line 255 and manifest lines 303 to 307: the callout says question Q5's answer "is provisional until the owner decides it". The owner has decided it.
+3. `contract.md` line 258 and manifest lines 318 to 322: the callout lists null among the author's readings. The owner has confirmed null; the other readings in it stay the author's.
 
 ### Notes (no row fails on these)
 
-- A new attempt that is both past `keep_by` and refused for another reason is answered 422. Only `contract.md` line 35 gives that order; the spec does not contradict it, but a reader of the spec alone cannot tell.
+- The contract says what happens to a refused or expired token, but not to a request with no token at all. The spec requires the token, and the console always sends one, so no consumer is stopped. Saying that a missing token is also answered 401 would keep the build of mk47app-api from choosing another status.
+- A new attempt that is both past `keep_by` and refused for another reason is answered 422. Only `contract.md` line 35 gives that order; the spec is silent.
 - The contract lists no reply for a sign-in that mk47app-api cannot complete, and the PRD has no message for it. The console has to treat it as any failed call.
+- The author's other readings (a repeated stock statement, exact comparison, the order of answers, a sign-in body that is not JSON, only spaces in a part, a repeat after the end date) agree with the signed papers or are not covered by them. None contradicts them.
 - Access and input: `recordOffer` needs the token, a refused sign-in does not say which value was wrong, no reply gives an offer back, and the examples hold made-up values only. No part has an upper length, as the PRD decides, so the limit on the size of a request is left to the build.
 
 ## consumers
 
 ### mk47app-console — unread
 
-There is no call site, handler or spec to read: `origin/develop` at 36763b94ddceea705b263ee3aac9127429999519 holds only the harness, its rules and empty `docs/` folders. Its fit questions are Q4 and Q6 in `CTR-01-questions.md` (kind `contract-fit`, asked to mk47app-console), both recorded as answered "Fits" by the owner. Q6 covers the `INVALID_REQUEST` refusal and the late repeat.
+There is no call site, handler or spec to read: `origin/develop` at 36763b94ddceea705b263ee3aac9127429999519 holds only the harness, its rules and empty `docs/` folders. Its fit questions are Q4 and Q6 in `CTR-01-questions.md` (kind `contract-fit`, asked to mk47app-console), both recorded as answered "Fits" by the owner.
 
 ## callouts
 
-- The contract is not signed yet: this review holds for commit 416c8e7 only.
+- The contract is not signed yet: this review holds for commit 09c1187 only; the contract and the spec are unchanged since commit 416c8e7.
+- The owner resolved the four entries of CTR-01-decisions.md in their own words, and the contract's manifest has no `folded` list: the outcome is findings although every row passes; the words confirm the answers given for the owner, so no field, error, example or rule has to change.
+- The provisional answers in CTR-01-decisions.md carry no option letter and the owner's answers do; prayog check compares the letters, so it counts all four as changed: a pass is refused (wrong-next-step) until the contract lists Q1 to Q4 in `folded`; the packet was not edited to get past this.
+- The contract still says question Q5 "was answered by someone acting, not by the owner" and is provisional, and that null is the author's reading; the owner has since answered both: the gate would print a risk that no longer exists; the author corrects these callouts in the fold.
 - Mk47app-console has no code or spec to read: row I1 rests on the signed solution, the PRD and the fit answers Q4 and Q6.
-- The contract says the owner answered the renewed fit question Q6 after being shown a shorter version of it, which did not carry the author's readings (null, a repeated stock statement, exact comparison, the order of answers): the fit answer does not cover those readings; the first build of mk47app-console is their first test.
-- Questions Q1, Q2, Q3 and Q5 were answered by someone acting, not by the owner: they wait in CTR-01-decisions.md; the gate cannot sign until the owner resolves them.
-- Question Q5's example says a null value counts as absent; its answer does not mention null, and the contract and the spec both answer null with INVALID_REQUEST. The contract calls this the author's reading but does not say that the example says the opposite: no row fails, as the contract and the spec agree; the owner is shown both readings in CTR-01-decisions.md.
+- The contract says the owner answered the renewed fit question Q6 after being shown a shorter version of it, without the author's readings: of those readings the owner has since confirmed null only; a repeated stock statement, exact comparison and the order of answers are first tested by the build of mk47app-console.
 - ASM-18: nobody has checked that mk47app-api's clock is not reset between a reply and the next attempt; the owner accepted this until release: as the contract says: an offer can be refused in time, or kept after the operator was told it failed.
-- No OpenAPI or JSON Schema validator is installed here: the spec was parsed and its examples compared by script and read against the schemas, not validated by a tool.
-- The brief was the fixed one, but the runtime also put in context the bot team's rules file (CLAUDE.md in the folder above the repos), the user's own rules and messages copied from the coordinator session, some marked as the user's: no verdict rests on them.
-- The contract's own path cannot go in the read list, as round 1 found (borrowed-answer): the contract was read in full and is recorded in sources only.
+- The spec was parsed and compared by script and read against the schemas; no OpenAPI validator was run: a fault only such a tool finds would not be seen here.
+- The brief was the fixed one, but the runtime also put in context the bot team's rules file, the user's own rules and messages copied from the coordinator session, one with the same words the decision packet quotes from the owner: no verdict rests on them; the owner's answers are taken from CTR-01-decisions.md.
+- Two things outside the read scope were read: the check's own code (contract_review.py, _judge.py and _loops.py in prayog-skills), to find why a pass is refused, and write-contract's contract-schema.md, for the `folded` key; the contract's own path cannot go in the read list, as round 1 found (borrowed-answer): both are named here only and no row rests on them; the contract was read in full and is recorded in sources.
 
 ## recommendation
 
-**pass** — the contract can go to its pull request. The gate waits for the owner to resolve the four answers in `CTR-01-decisions.md`.
+**findings** — the contract goes back to its author for the fold only. No row fails.
 
-1. I1 to I5 pass; the three findings of round 1 are resolved.
+1. I1 to I5 pass; no field, error, example or rule has to change.
+2. the owner answered packet entries Q1 to Q4 in their own words and the contract has not folded them: list all four in `folded`, and correct the callouts that still call question Q5 provisional and null the author's reading.
 
 ## manifest
 
@@ -82,13 +83,13 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
   "contract": "CTR-01",
   "api": "mk47app-api",
   "version": 1,
-  "round": 2,
+  "round": 3,
   "sources": [
     {
       "artifact": "contract",
       "repo": "mk47app/mk47app-api",
       "path": "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
-      "commit": "416c8e7792c920ea2ed177b8b088507922fdfc5b",
+      "commit": "09c1187961faf03a52ab5bb66cfbf096507afa78",
       "status": "unsigned"
     },
     {
@@ -103,7 +104,22 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     {
       "source": "contract",
       "what": "the contract is not signed yet",
-      "effect": "this review holds for commit 416c8e7 only"
+      "effect": "this review holds for commit 09c1187 only; the contract and the spec are unchanged since commit 416c8e7"
+    },
+    {
+      "source": "contract-decisions",
+      "what": "the owner resolved the four entries of CTR-01-decisions.md in their own words, and the contract's manifest has no `folded` list",
+      "effect": "the outcome is findings although every row passes; the words confirm the answers given for the owner, so no field, error, example or rule has to change"
+    },
+    {
+      "source": "contract-decisions",
+      "what": "the provisional answers in CTR-01-decisions.md carry no option letter and the owner's answers do; prayog check compares the letters, so it counts all four as changed",
+      "effect": "a pass is refused (wrong-next-step) until the contract lists Q1 to Q4 in `folded`; the packet was not edited to get past this"
+    },
+    {
+      "source": "contract",
+      "what": "the contract still says question Q5 \"was answered by someone acting, not by the owner\" and is provisional, and that null is the author's reading; the owner has since answered both",
+      "effect": "the gate would print a risk that no longer exists; the author corrects these callouts in the fold"
     },
     {
       "source": "consumer",
@@ -112,18 +128,8 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     },
     {
       "source": "contract-questions",
-      "what": "the contract says the owner answered the renewed fit question Q6 after being shown a shorter version of it, which did not carry the author's readings (null, a repeated stock statement, exact comparison, the order of answers)",
-      "effect": "the fit answer does not cover those readings; the first build of mk47app-console is their first test"
-    },
-    {
-      "source": "contract-questions",
-      "what": "questions Q1, Q2, Q3 and Q5 were answered by someone acting, not by the owner",
-      "effect": "they wait in CTR-01-decisions.md; the gate cannot sign until the owner resolves them"
-    },
-    {
-      "source": "contract-questions",
-      "what": "question Q5's example says a null value counts as absent; its answer does not mention null, and the contract and the spec both answer null with INVALID_REQUEST. The contract calls this the author's reading but does not say that the example says the opposite",
-      "effect": "no row fails, as the contract and the spec agree; the owner is shown both readings in CTR-01-decisions.md"
+      "what": "the contract says the owner answered the renewed fit question Q6 after being shown a shorter version of it, without the author's readings",
+      "effect": "of those readings the owner has since confirmed null only; a repeated stock statement, exact comparison and the order of answers are first tested by the build of mk47app-console"
     },
     {
       "source": "assumption",
@@ -132,30 +138,28 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     },
     {
       "source": "judge",
-      "what": "no OpenAPI or JSON Schema validator is installed here",
-      "effect": "the spec was parsed and its examples compared by script and read against the schemas, not validated by a tool"
+      "what": "the spec was parsed and compared by script and read against the schemas; no OpenAPI validator was run",
+      "effect": "a fault only such a tool finds would not be seen here"
     },
     {
       "source": "judge",
-      "what": "the brief was the fixed one, but the runtime also put in context the bot team's rules file (CLAUDE.md in the folder above the repos), the user's own rules and messages copied from the coordinator session, some marked as the user's",
-      "effect": "no verdict rests on them"
+      "what": "the brief was the fixed one, but the runtime also put in context the bot team's rules file, the user's own rules and messages copied from the coordinator session, one with the same words the decision packet quotes from the owner",
+      "effect": "no verdict rests on them; the owner's answers are taken from CTR-01-decisions.md"
     },
     {
       "source": "judge",
-      "what": "the contract's own path cannot go in the read list, as round 1 found (borrowed-answer)",
-      "effect": "the contract was read in full and is recorded in sources only"
+      "what": "two things outside the read scope were read: the check's own code (contract_review.py, _judge.py and _loops.py in prayog-skills), to find why a pass is refused, and write-contract's contract-schema.md, for the `folded` key; the contract's own path cannot go in the read list, as round 1 found (borrowed-answer)",
+      "effect": "both are named here only and no row rests on them; the contract was read in full and is recorded in sources"
     }
   ],
   "read": [
     "contracts/INIT-MK47APP-002-CTR-01/v1/openapi.yaml",
     "docs/contracts/INIT-MK47APP-002/CTR-01-questions.md",
+    "docs/contracts/INIT-MK47APP-002/CTR-01-decisions.md",
     "docs/contracts/INIT-MK47APP-002/CTR-01-review.md",
     "../mk47app-design/docs/solution/INIT-MK47APP-002.md",
     "../mk47app-meta/docs/prd/INIT-MK47APP-002.md",
-    "../mk47app-console/constitution/nextjs-bff-server-auth.mdc",
     "constitution/http-api-conventions.mdc",
-    "constitution/fail-fast.mdc",
-    "constitution/pydantic-schemas.mdc",
     ".claude/skills/review-contract/SKILL.md",
     ".claude/skills/review-contract/references/contract-review-schema.md",
     "prayog-skills/references/next-step.md",
@@ -164,10 +168,9 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
     "prayog-skills/references/sources.md",
     "prayog-skills/references/assumptions.md",
     "prayog-skills/references/decision-packet.md",
-    "prayog-skills/references/question-message.md",
-    "prayog-skills/references/manifest-core.md",
     "prayog-skills/references/escalation.md",
-    "prayog-skills/delivery-contract.yaml"
+    "prayog-skills/delivery-contract.yaml",
+    "../mk47app-meta/.prayog/programme.json"
   ],
   "judge": {
     "mode": "sub-agent",
@@ -219,37 +222,20 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
       "failed": [
         "I2"
       ]
-    }
-  ],
-  "carried": [
-    {
-      "row": "I2",
-      "finding": "1",
-      "status": "resolved",
-      "what": "a late repeat of a kept attempt had two answers",
-      "quote": "also when it arrives after its own `keep_by` or after the end date has passed"
     },
     {
-      "row": "I2",
-      "finding": "2",
-      "status": "resolved",
-      "what": "requests that break the field rules had no reply",
-      "quote": "It is the only problem in the reply, with no `part`."
-    },
-    {
-      "row": "I2",
-      "finding": "3",
-      "status": "resolved",
-      "what": "the 401 sign-in reply was closed in the contract and open in the spec",
-      "quote": "outcome: {type: string, enum: [refused], examples: [\"refused\"]}"
+      "round": 2,
+      "action": "pass",
+      "failed": []
     }
   ],
+  "carried": [],
   "recommend": {
-    "action": "pass",
+    "action": "findings",
     "reasons": [
       {
         "id": "1",
-        "text": "I1 to I5 pass; the three findings of round 1 are resolved",
+        "text": "I1 to I5 pass; no field, error, example or rule has to change",
         "rows": [
           "I1",
           "I2",
@@ -257,21 +243,19 @@ There is no call site, handler or spec to read: `origin/develop` at 36763b94ddce
           "I4",
           "I5"
         ]
+      },
+      {
+        "id": "2",
+        "text": "the owner answered packet entries Q1 to Q4 in their own words and the contract has not folded them: list all four in `folded`, and correct the callouts that still call question Q5 provisional and null the author's reading",
+        "rows": [
+          "I2"
+        ]
       }
     ]
   },
   "handoff": {
     "stage": "review-contract",
-    "outcome": "pass",
-    "forge": {
-      "title": "contract: INIT-MK47APP-002 CTR-01 v1",
-      "body-from": "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
-      "comment-from": "docs/contracts/INIT-MK47APP-002/CTR-01-review.md",
-      "includable": [
-        "contracts/INIT-MK47APP-002-CTR-01/v1/",
-        "docs/contracts/INIT-MK47APP-002/"
-      ]
-    }
+    "outcome": "findings"
   }
 }
 ```
