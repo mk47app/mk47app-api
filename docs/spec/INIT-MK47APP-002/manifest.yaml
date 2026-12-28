@@ -1,0 +1,966 @@
+{
+  "apiVersion": "prayog/v1",
+  "kind": "WorkManifest",
+  "initiative": "INIT-MK47APP-002",
+  "stamp": {
+    "contract-version": "3",
+    "skill": "write-spec",
+    "skill-version": "3.0.0-rc.9.2",
+    "kind": "initiative",
+    "repo": "mk47app/mk47app-api",
+    "role": "tech-lead",
+    "lane": "spec",
+    "act": "author",
+    "actor": "claude-code",
+    "actor-type": "agent",
+    "on-behalf-of": "kmanoj845",
+    "model": "claude-sonnet-5-6"
+  },
+  "work": [
+    {
+      "wave": 1,
+      "tasks": [
+        {
+          "id": "TSK-W1-01",
+          "title": "Set up the service",
+          "kind": "setup",
+          "implements": [
+            "REQ-01"
+          ],
+          "files": [
+            {
+              "path": "pyproject.toml",
+              "action": "create"
+            },
+            {
+              "path": "poetry.lock",
+              "action": "create"
+            },
+            {
+              "path": "Makefile",
+              "action": "create"
+            },
+            {
+              "path": "pyrightconfig.json",
+              "action": "create"
+            },
+            {
+              "path": ".importlinter",
+              "action": "create"
+            },
+            {
+              "path": ".pre-commit-config.yaml",
+              "action": "create"
+            },
+            {
+              "path": ".gitignore",
+              "action": "create"
+            },
+            {
+              "path": ".env.example",
+              "action": "create"
+            },
+            {
+              "path": "README.md",
+              "action": "create"
+            },
+            {
+              "path": "scripts/setup_dev.sh",
+              "action": "create"
+            },
+            {
+              "path": "src/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/main.py",
+              "action": "create"
+            },
+            {
+              "path": "src/app.py",
+              "action": "create"
+            },
+            {
+              "path": "src/configs/settings.py",
+              "action": "create"
+            },
+            {
+              "path": "src/logging/setup.py",
+              "action": "create"
+            },
+            {
+              "path": "src/di/dependency_container.py",
+              "action": "create"
+            },
+            {
+              "path": "src/exceptions/base.py",
+              "action": "create"
+            },
+            {
+              "path": "src/configs/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/logging/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/di/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/exceptions/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/unit/test_app_setup.py",
+              "action": "create"
+            },
+            {
+              "path": "src/api/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/api/v1/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/business_services/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/postgres/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/postgres/schema/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/postgres/repository/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/infra_services/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/models/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/common/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/di/modules/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/business_services/base_business_service.py",
+              "action": "create"
+            },
+            {
+              "path": "src/infra_services/base_infra_service.py",
+              "action": "create"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "negative-paths"
+            ],
+            "spec-sections": [
+              "decisions"
+            ],
+            "adrs": [],
+            "code-paths": [
+              "src/app.py"
+            ]
+          },
+          "depends_on": [],
+          "exit": {
+            "criteria": [
+              "make setup, make check and make test run",
+              "versions are pinned as SDC-01 says and the lock is committed",
+              "key files and .env are ignored by git; loguru runs with diagnose and backtrace off",
+              "the layer packages import-linter names exist and lint-imports passes; pyright runs in strict mode"
+            ],
+            "proof": {
+              "kind": "unit",
+              "expected": "all tests pass",
+              "command": "make check && make test"
+            }
+          }
+        },
+        {
+          "id": "TSK-W1-02",
+          "title": "Settings, start-up refusals and the password hash script",
+          "kind": "configuration",
+          "implements": [
+            "REQ-08",
+            "REQ-11"
+          ],
+          "files": [
+            {
+              "path": "scripts/make_password_hash.py",
+              "action": "create"
+            },
+            {
+              "path": "src/common/auth/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/common/auth/password_hash.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/unit/test_settings.py",
+              "action": "create"
+            },
+            {
+              "path": "src/configs/settings.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/app.py",
+              "action": "modify"
+            },
+            {
+              "path": ".env.example",
+              "action": "modify"
+            },
+            {
+              "path": "README.md",
+              "action": "modify"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "constraints",
+              "nfr"
+            ],
+            "spec-sections": [
+              "data",
+              "decisions",
+              "acceptance-tests"
+            ],
+            "adrs": [
+              "docs/specification/adr/adr-0001-service-issues-sign-in-token.md"
+            ],
+            "code-paths": [
+              "src/configs/settings.py",
+              "src/app.py",
+              ".env.example",
+              "README.md"
+            ]
+          },
+          "depends_on": [
+            "TSK-W1-01"
+          ],
+          "exit": {
+            "criteria": [
+              "ACT-13 passes",
+              "the operator is not set up only when both values are absent or blank, and a WARNING names both settings",
+              "the script takes no password argument"
+            ],
+            "proof": {
+              "kind": "unit",
+              "expected": "all tests pass",
+              "command": ".venv/bin/pytest tests/unit/test_settings.py -v"
+            }
+          }
+        },
+        {
+          "id": "TSK-W1-03",
+          "title": "Sign-in, token and token check",
+          "kind": "feature",
+          "implements": [
+            "REQ-08"
+          ],
+          "files": [
+            {
+              "path": "src/common/auth/issuance.py",
+              "action": "create"
+            },
+            {
+              "path": "src/common/auth/auth_middleware.py",
+              "action": "create"
+            },
+            {
+              "path": "src/business_services/auth_service.py",
+              "action": "create"
+            },
+            {
+              "path": "src/models/auth_models.py",
+              "action": "create"
+            },
+            {
+              "path": "src/models/reply_models.py",
+              "action": "create"
+            },
+            {
+              "path": "src/api/v1/auth_routes.py",
+              "action": "create"
+            },
+            {
+              "path": "src/utils/__init__.py",
+              "action": "create"
+            },
+            {
+              "path": "src/utils/clock.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/unit/test_auth.py",
+              "action": "create"
+            },
+            {
+              "path": "src/app.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/di/dependency_container.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/api/v1/error_handlers.py",
+              "action": "create"
+            },
+            {
+              "path": "src/di/modules/business_services_module.py",
+              "action": "create"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "messages",
+              "nfr"
+            ],
+            "spec-sections": [
+              "behaviour",
+              "interfaces",
+              "decisions",
+              "acceptance-tests"
+            ],
+            "adrs": [
+              "docs/specification/adr/adr-0001-service-issues-sign-in-token.md"
+            ],
+            "code-paths": [
+              "src/app.py",
+              "src/configs/settings.py",
+              "src/common/auth/password_hash.py",
+              "src/di/dependency_container.py",
+              "src/business_services/base_business_service.py"
+            ]
+          },
+          "depends_on": [
+            "TSK-W1-02"
+          ],
+          "exit": {
+            "criteria": [
+              "sign-in answers 200 or 401 as CTR-01 says, and 500 with no internal detail on a forced fault",
+              "a refused, expired or other-operator token is 401 before the body is judged"
+            ],
+            "proof": {
+              "kind": "unit",
+              "expected": "all tests pass",
+              "command": ".venv/bin/pytest tests/unit/test_auth.py -v"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "provides": [
+        "CTR-01@v1"
+      ],
+      "tasks": [
+        {
+          "id": "TSK-W2-01",
+          "title": "Offer table, keep_by trigger, repository and migration revision",
+          "kind": "data",
+          "implements": [
+            "REQ-01",
+            "REQ-05",
+            "REQ-09"
+          ],
+          "files": [
+            {
+              "path": "src/database/postgres/schema/offer_schema.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/postgres/repository/base_repository.py",
+              "action": "create"
+            },
+            {
+              "path": "src/database/postgres/repository/offer_repository.py",
+              "action": "create"
+            },
+            {
+              "path": "src/models/offer_models.py",
+              "action": "create"
+            },
+            {
+              "path": "src/infra_services/postgres_service.py",
+              "action": "create"
+            },
+            {
+              "path": "alembic.ini",
+              "action": "create"
+            },
+            {
+              "path": "postgres_migrations/env.py",
+              "action": "create"
+            },
+            {
+              "path": "postgres_migrations/script.py.mako",
+              "action": "create"
+            },
+            {
+              "path": "postgres_migrations/versions/.gitkeep",
+              "action": "create"
+            },
+            {
+              "path": "scripts/create_postgres_migration.sh",
+              "action": "create"
+            },
+            {
+              "path": "scripts/run_postgres_migration.sh",
+              "action": "create"
+            },
+            {
+              "path": "tests/_helpers/database.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/integration/test_offer_store.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/unit/test_migration_revision.py",
+              "action": "create"
+            },
+            {
+              "path": "Makefile",
+              "action": "modify"
+            },
+            {
+              "path": "src/di/dependency_container.py",
+              "action": "modify"
+            },
+            {
+              "path": "README.md",
+              "action": "modify"
+            },
+            {
+              "path": "src/di/modules/infra_module.py",
+              "action": "create"
+            },
+            {
+              "path": "src/di/modules/repository_module.py",
+              "action": "create"
+            },
+            {
+              "path": "src/configs/settings.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/app.py",
+              "action": "modify"
+            },
+            {
+              "path": ".env.example",
+              "action": "modify"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "nfr"
+            ],
+            "spec-sections": [
+              "data",
+              "decisions"
+            ],
+            "adrs": [],
+            "code-paths": [
+              "src/app.py",
+              "src/di/dependency_container.py",
+              "Makefile",
+              "README.md",
+              "src/configs/settings.py",
+              ".env.example",
+              "src/infra_services/base_infra_service.py"
+            ]
+          },
+          "depends_on": [
+            "TSK-W1-01",
+            "TSK-W1-03"
+          ],
+          "exit": {
+            "criteria": [
+              "the table matches the data section and the trigger is initially deferred",
+              "the revision under postgres_migrations/versions/ is made by the create script and edited only to add the trigger, with a matching downgrade",
+              "make test fails without TEST_DATABASE_URL and skips nothing",
+              "no migration is applied by an agent"
+            ],
+            "proof": {
+              "kind": "integration",
+              "expected": "all tests pass against a throwaway PostgreSQL 16",
+              "command": "make test"
+            }
+          }
+        },
+        {
+          "id": "TSK-W2-02",
+          "title": "Record route, request rules and refusals",
+          "kind": "feature",
+          "implements": [
+            "REQ-01",
+            "REQ-02",
+            "REQ-03",
+            "REQ-04",
+            "REQ-07",
+            "REQ-09",
+            "REQ-10",
+            "REQ-11"
+          ],
+          "files": [
+            {
+              "path": "src/api/v1/offer_routes.py",
+              "action": "create"
+            },
+            {
+              "path": "src/business_services/offer_service.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/unit/test_offer_rules.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/integration/test_record_offer.py",
+              "action": "create"
+            },
+            {
+              "path": "src/models/offer_models.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/models/reply_models.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/app.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/di/dependency_container.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/api/v1/error_handlers.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/di/modules/business_services_module.py",
+              "action": "modify"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "negative-paths",
+              "messages",
+              "nfr"
+            ],
+            "spec-sections": [
+              "behaviour",
+              "interfaces",
+              "data",
+              "decisions",
+              "acceptance-tests"
+            ],
+            "adrs": [],
+            "code-paths": [
+              "src/app.py",
+              "src/common/auth/auth_middleware.py",
+              "src/database/postgres/repository/offer_repository.py",
+              "src/models/reply_models.py",
+              "src/models/offer_models.py",
+              "src/di/dependency_container.py",
+              "src/api/v1/error_handlers.py",
+              "src/di/modules/business_services_module.py"
+            ]
+          },
+          "depends_on": [
+            "TSK-W1-03",
+            "TSK-W2-01"
+          ],
+          "exit": {
+            "criteria": [
+              "ACT-01 to ACT-04 and ACT-09 to ACT-11 pass, and the rejected-body cases of ACT-05 over HTTP",
+              "replies and order match the behaviour and interfaces sections"
+            ],
+            "proof": {
+              "kind": "integration",
+              "expected": "all tests pass",
+              "command": "make test"
+            }
+          }
+        },
+        {
+          "id": "TSK-W2-03",
+          "title": "keep_by, once per attempt and the unclear commit",
+          "kind": "feature",
+          "implements": [
+            "REQ-04",
+            "REQ-05",
+            "REQ-06"
+          ],
+          "files": [
+            {
+              "path": "src/common/connection_abort.py",
+              "action": "create"
+            },
+            {
+              "path": "src/common/server.py",
+              "action": "create"
+            },
+            {
+              "path": "tests/integration/test_commit_outcomes.py",
+              "action": "create"
+            },
+            {
+              "path": "src/business_services/offer_service.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/database/postgres/repository/offer_repository.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/api/v1/offer_routes.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/main.py",
+              "action": "modify"
+            },
+            {
+              "path": "src/app.py",
+              "action": "modify"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "negative-paths"
+            ],
+            "spec-sections": [
+              "behaviour",
+              "data",
+              "decisions",
+              "acceptance-tests"
+            ],
+            "adrs": [],
+            "code-paths": [
+              "src/business_services/offer_service.py",
+              "src/database/postgres/repository/offer_repository.py",
+              "src/api/v1/offer_routes.py",
+              "src/main.py",
+              "src/app.py"
+            ]
+          },
+          "depends_on": [
+            "TSK-W2-02"
+          ],
+          "exit": {
+            "criteria": [
+              "ACT-05, ACT-06, ACT-07, ACT-08 and ACT-12 pass, the no-reply cases over a real Uvicorn server",
+              "no status other than a settled one leaves the record route after an unclear commit",
+              "the caller going away is seen through the transport, and a failure after a successful commit sends no status"
+            ],
+            "proof": {
+              "kind": "integration",
+              "expected": "all tests pass",
+              "command": "make test"
+            }
+          }
+        },
+        {
+          "id": "TSK-W2-04",
+          "title": "Live verify script and documents",
+          "kind": "documentation",
+          "implements": [
+            "REQ-10"
+          ],
+          "files": [
+            {
+              "path": "tests/README.md",
+              "action": "create"
+            },
+            {
+              "path": "tests/config.yaml.example",
+              "action": "create"
+            },
+            {
+              "path": "tests/verify/verify_record_offer.py",
+              "action": "create"
+            },
+            {
+              "path": "docs/specification/as-built/implementation-status.md",
+              "action": "create"
+            },
+            {
+              "path": "README.md",
+              "action": "modify"
+            },
+            {
+              "path": ".gitignore",
+              "action": "modify"
+            }
+          ],
+          "context": {
+            "prd-sections": [
+              "requirements",
+              "constraints"
+            ],
+            "spec-sections": [
+              "interfaces",
+              "acceptance-tests",
+              "waves"
+            ],
+            "adrs": [
+              "docs/specification/adr/adr-0001-service-issues-sign-in-token.md"
+            ],
+            "code-paths": [
+              "README.md",
+              ".env.example",
+              ".gitignore"
+            ]
+          },
+          "depends_on": [
+            "TSK-W2-03"
+          ],
+          "exit": {
+            "criteria": [
+              "the verify script signs in and records one offer on a running service",
+              "README says what a person supplies and applies before the trial"
+            ],
+            "proof": {
+              "kind": "live verify",
+              "expected": "exit 0",
+              "where": "by a person on the running trial service, result recorded before the integrate gate"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "assumptions": [
+    {
+      "id": "ASM-18",
+      "assumption": "mk47app-api's clock is not reset between the reply mk47app-console took its time from and the keeping of the offer",
+      "kind": "bet",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "release"
+      },
+      "status": "accepted-risk",
+      "status_note": "Accepted by the owner for this item only until release (solution decision packet Q5)",
+      "if_false": "the time limit is measured another way, such as holding the offer until a second call",
+      "shown_false_by": "an offer is kept after the console reported failure for lateness, or an attempt sent in time is refused as late"
+    },
+    {
+      "id": "ASM-19",
+      "assumption": "mk47app-api has no earlier interface or offer record that contract CTR-01 version 1 would change",
+      "kind": "code",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "git ls-files on the lane branch at 14ee87b, run by this spec: no product code",
+      "if_false": "the spec must state what changes for existing callers and data"
+    },
+    {
+      "id": "ASM-20",
+      "assumption": "mk47app-api's rules say only an identity service issues tokens, so signing the operator in departs from them",
+      "kind": "code",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "constitution/architecture.mdc, section JWT verification",
+      "if_false": "no departure needs stating in the spec"
+    },
+    {
+      "id": "ASM-21",
+      "assumption": "nothing in mk47app-api gives a recorded offer or who recorded it back",
+      "kind": "code",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "git ls-files on the lane branch at 14ee87b, run by this spec: no product code",
+      "if_false": "the spec must close that route (REQ-10)"
+    },
+    {
+      "id": "ASM-22",
+      "assumption": "PostgreSQL runs a deferred constraint trigger while the transaction is committing, and an error it raises rolls the whole transaction back",
+      "kind": "fact",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "Checked by this spec's run on PostgreSQL 16.16 in a throwaway container: with a 1 s limit and a 2 s hold the insert was accepted, the commit raised and no row was left; within the limit the row was kept",
+      "if_false": "the latest time is checked by the service before the commit, which leaves a wider window for a late keep",
+      "shown_false_by": "a commit held past the limit keeps a row"
+    },
+    {
+      "id": "ASM-23",
+      "assumption": "the web framework runs middleware before it reads the request body, so a refused token is answered before a broken body",
+      "kind": "fact",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "Checked by this spec's run over a real Uvicorn server (FastAPI 0.169.1, Starlette 1.11.2): refused token with a broken body 401, good token with the same body 422",
+      "if_false": "the service reads and checks the body itself, after the token",
+      "shown_false_by": "a request with a refused token and a broken body is answered 422"
+    },
+    {
+      "id": "ASM-24",
+      "assumption": "in PostgreSQL an insert of a unique key that an unfinished transaction has inserted waits until that transaction ends, and then reports the conflict or goes ahead",
+      "kind": "fact",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "Checked by this spec's run on PostgreSQL 16.16: the second insert was still waiting after 3 s, then conflicted after a commit and went ahead after a rollback",
+      "if_false": "an unclear commit cannot be settled by asking the store again, so it is never answered",
+      "shown_false_by": "the second insert returns while the first transaction is still unfinished"
+    },
+    {
+      "id": "ASM-25",
+      "assumption": "a sign-in token lasting 12 hours is short enough and long enough for this item",
+      "kind": "bet",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "release"
+      },
+      "status": "accepted-risk",
+      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "if_false": "the lifetime is changed",
+      "shown_false_by": "a token is used by someone else, or the operator is signed out in the middle of recording more than once a day"
+    },
+    {
+      "id": "ASM-26",
+      "assumption": "an operator does not type U+0000 or an unpaired surrogate in an offer part",
+      "kind": "bet",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "release"
+      },
+      "status": "accepted-risk",
+      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "if_false": "the parts are stored in a form that keeps every string",
+      "shown_false_by": "one complete offer is answered 503 for such a character"
+    },
+    {
+      "id": "ASM-27",
+      "assumption": "the shop settings and the operator username stay the same while test offers are kept",
+      "kind": "bet",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "release"
+      },
+      "status": "accepted-risk",
+      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "if_false": "a stored offer is tied to a shop and operator record",
+      "shown_false_by": "a stored row differs from the configured username or shop name"
+    },
+    {
+      "id": "ASM-28",
+      "assumption": "neither the service's clock nor the database's clock is reset between the two readings and the commit",
+      "kind": "bet",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "release"
+      },
+      "status": "accepted-risk",
+      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "if_false": "the limit is taken another way",
+      "shown_false_by": "an offer is kept after its keep_by, or an attempt in time is refused as late"
+    },
+    {
+      "id": "ASM-29",
+      "assumption": "mk47app-console sends Content-Type application/json and no field CTR-01 does not name",
+      "kind": "code",
+      "evidence": "assumed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "plan"
+      },
+      "status": "carried",
+      "status_note": "mk47app-console has no code yet; handed to the plan",
+      "if_false": "a request from the console is refused as invalid, or a field it sends is silently ignored"
+    },
+    {
+      "id": "ASM-30",
+      "assumption": "with Uvicorn and h11, aborting the transport behind the request's send closes the connection with no bytes, also on an exception or cancellation, and the transport reports closing once the caller is gone",
+      "kind": "fact",
+      "evidence": "observed",
+      "kills_shape": false,
+      "confirm_by": {
+        "who": "tech-lead",
+        "stage": "spec"
+      },
+      "status": "confirmed",
+      "status_note": "Checked by this spec's run on Uvicorn 0.58.0, h11 0.16.0: zero bytes on return, exception, cancellation and shutdown after the abort; is_closing() was true after the caller closed",
+      "if_false": "a reply saying nothing was recorded could leave after an unclear commit, so the question goes back to the tech lead",
+      "shown_false_by": "a client receives a status after the abort"
+    }
+  ],
+  "estimate": {
+    "weeks": 1
+  }
+}
