@@ -1,0 +1,233 @@
+openapi: 3.1.0
+info:
+  title: mk47app-api - recording an offer (INIT-MK47APP-002-CTR-01)
+  version: "1"
+  description: >-
+    Sign the test operator in and make one attempt to record an offer. No
+    operation reads an offer back or lists shops, and no reply carries an
+    offer's parts, who recorded it or when.
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign the test operator in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            examples:
+              signed_in:
+                value: {"username": "test-operator", "password": "example-password"}
+              refused:
+                value: {"username": "test-operator", "password": "wrong-password"}
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginSuccess"
+              examples:
+                signed_in:
+                  value: {"token": "example-token", "server_time": "2027-01-04T10:00:00Z"}
+        "401":
+          description: The username or the password is wrong or missing. The reply does not say which.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeReply"
+              examples:
+                refused:
+                  value: {"outcome": "refused", "problems": [{"code": "UNAUTHORIZED"}], "server_time": "2027-01-04T10:00:00Z"}
+  /api/v1/offers:
+    post:
+      operationId: recordOffer
+      summary: Make one attempt to record an offer
+      security:
+        - bearerToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfferAttempt"
+            examples:
+              recorded:
+                value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              repeat:
+                value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:01:08Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              missing_part:
+                value: {"attempt_id": "0a1b2c3d-1111-4222-8333-444455556666", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": [], "shop_agreement_confirmed": true}
+              unknown_shop:
+                value: {"attempt_id": "1b2c3d4e-2222-4333-8444-555566667777", "keep_by": "2027-01-04T10:00:38Z", "shop": "Another Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              end_before_start:
+                value: {"attempt_id": "2c3d4e5f-3333-4444-8555-666677778888", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-12", "end_date": "2027-01-05", "stock_statements": ["held_until_end_date"], "shop_agreement_confirmed": true}
+              end_date_past:
+                value: {"attempt_id": "3d4e5f60-4444-4555-8666-777788889999", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2026-12-01", "end_date": "2026-12-10", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              agreement_not_confirmed:
+                value: {"attempt_id": "4e5f6071-5555-4666-8777-88889999aaaa", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": false}
+              token_refused:
+                value: {"attempt_id": "5f607182-6666-4777-8888-9999aaaabbbb", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              failed:
+                value: {"attempt_id": "60718293-7777-4888-8999-aaaabbbbcccc", "keep_by": "2027-01-04T09:59:00Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+      responses:
+        "200":
+          description: Recorded, including a repeat of an attempt already kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeReply"
+              examples:
+                recorded:
+                  value: {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:00:31Z"}
+                repeat:
+                  value: {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:01:01Z"}
+        "401":
+          description: The token is refused or expired. Nothing is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeReply"
+              examples:
+                token_refused:
+                  value: {"outcome": "refused", "problems": [{"code": "UNAUTHORIZED"}], "server_time": "2027-01-04T10:00:31Z"}
+        "422":
+          description: Refused. problems lists every thing wrong. Nothing is recorded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeReply"
+              examples:
+                missing_part:
+                  value: {"outcome": "refused", "problems": [{"code": "MISSING_PART", "part": "conditions"}, {"code": "MISSING_PART", "part": "stock_statements"}], "server_time": "2027-01-04T10:00:31Z"}
+                unknown_shop:
+                  value: {"outcome": "refused", "problems": [{"code": "UNKNOWN_SHOP", "part": "shop"}], "server_time": "2027-01-04T10:00:31Z"}
+                end_before_start:
+                  value: {"outcome": "refused", "problems": [{"code": "END_BEFORE_START", "part": "end_date"}], "server_time": "2027-01-04T10:00:31Z"}
+                end_date_past:
+                  value: {"outcome": "refused", "problems": [{"code": "END_DATE_PAST", "part": "end_date"}], "server_time": "2027-01-04T10:00:31Z"}
+                agreement_not_confirmed:
+                  value: {"outcome": "refused", "problems": [{"code": "AGREEMENT_NOT_CONFIRMED"}], "server_time": "2027-01-04T10:00:31Z"}
+        "503":
+          description: Failed, including past keep_by. Nothing from the attempt is kept.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OutcomeReply"
+              examples:
+                failed:
+                  value: {"outcome": "failed", "problems": [], "server_time": "2027-01-04T10:00:31Z"}
+components:
+  securitySchemes:
+    bearerToken:
+      type: http
+      scheme: bearer
+      description: The token from the sign-in reply. The consumer does not read its content.
+  schemas:
+    LoginRequest:
+      type: object
+      required: [username, password]
+      description: A wrong or missing value is answered 401.
+      properties:
+        username: {type: string, examples: ["test-operator"]}
+        password: {type: string, examples: ["example-password"]}
+    LoginSuccess:
+      type: object
+      required: [token, server_time]
+      properties:
+        token: {type: string, examples: ["example-token"]}
+        server_time: {type: string, format: date-time, examples: ["2027-01-04T10:00:00Z"]}
+    OfferAttempt:
+      type: object
+      required:
+        - attempt_id
+        - keep_by
+        - shop
+        - items
+        - price_or_discount
+        - conditions
+        - start_date
+        - end_date
+        - stock_statements
+        - shop_agreement_confirmed
+      description: >-
+        An offer part that is absent, empty or only spaces is a missing part and
+        is answered 422 with MISSING_PART. An absent or false
+        shop_agreement_confirmed is answered 422 with AGREEMENT_NOT_CONFIRMED.
+        Parts are untrusted plain text, kept exactly as stated.
+      properties:
+        attempt_id:
+          type: string
+          format: uuid
+          description: >-
+            Created by the consumer. Unchanged parts and confirmation keep it; a
+            change, a new confirmation or another record after a recorded outcome
+            takes a new one.
+          examples: ["3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d"]
+        keep_by:
+          type: string
+          format: date-time
+          description: Latest time the offer may be kept, on mk47app-api's clock. A repeat carries a new one.
+          examples: ["2027-01-04T10:00:38Z"]
+        shop:
+          type: string
+          description: >-
+            The shop's name as typed, matched to the known shop's name ignoring
+            letter case and spaces at either end.
+          examples: ["Test Shop"]
+        items: {type: string, examples: ["Basmati rice, 5 kg bag"]}
+        price_or_discount: {type: string, examples: ["10% off"]}
+        conditions: {type: string, examples: ["No other conditions"]}
+        start_date:
+          type: string
+          description: A real calendar date written YYYY-MM-DD. Anything else counts as not stated.
+          examples: ["2027-01-05"]
+        end_date:
+          type: string
+          description: >-
+            A real calendar date written YYYY-MM-DD. Anything else counts as not
+            stated. Not before start_date and not before today where the shop is.
+          examples: ["2027-01-12"]
+        stock_statements:
+          type: array
+          items: {type: string, enum: [while_stock_lasts, held_until_end_date]}
+          description: Exactly one value. None or both is answered 422 with MISSING_PART.
+          examples: [["while_stock_lasts"]]
+        shop_agreement_confirmed: {type: boolean, examples: [true]}
+    OutcomeReply:
+      type: object
+      required: [outcome, problems, server_time]
+      properties:
+        outcome: {type: string, enum: [recorded, refused, failed], examples: ["refused"]}
+        problems:
+          type: array
+          description: Every thing wrong. Empty when outcome is recorded or failed.
+          items:
+            $ref: "#/components/schemas/Problem"
+        server_time:
+          type: string
+          format: date-time
+          description: mk47app-api's current time.
+          examples: ["2027-01-04T10:00:31Z"]
+    Problem:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum:
+            - MISSING_PART
+            - UNKNOWN_SHOP
+            - END_BEFORE_START
+            - END_DATE_PAST
+            - AGREEMENT_NOT_CONFIRMED
+            - UNAUTHORIZED
+          examples: ["MISSING_PART"]
+        part:
+          type: string
+          enum: [shop, items, price_or_discount, conditions, start_date, end_date, stock_statements]
+          description: Present for MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST.
+          examples: ["conditions"]
