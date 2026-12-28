@@ -38,7 +38,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OutcomeReply"
+                $ref: "#/components/schemas/LoginRefused"
               examples:
                 refused:
                   value: {"outcome": "refused", "problems": [{"code": "UNAUTHORIZED"}], "server_time": "2027-01-04T10:00:00Z"}
@@ -59,6 +59,10 @@ paths:
                 value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
               repeat:
                 value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:01:08Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              late_repeat:
+                value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+              invalid_request:
+                value: {"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:01:08Z", "shop": "Test Shop", "items": "Basmati rice, 10 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
               missing_part:
                 value: {"attempt_id": "0a1b2c3d-1111-4222-8333-444455556666", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": [], "shop_agreement_confirmed": true}
               unknown_shop:
@@ -75,7 +79,7 @@ paths:
                 value: {"attempt_id": "60718293-7777-4888-8999-aaaabbbbcccc", "keep_by": "2027-01-04T09:59:00Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
       responses:
         "200":
-          description: Recorded, including a repeat of an attempt already kept.
+          description: Recorded, including a repeat of an attempt already kept, even after its keep_by or after the end date has passed.
           content:
             application/json:
               schema:
@@ -84,6 +88,8 @@ paths:
                 recorded:
                   value: {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:00:31Z"}
                 repeat:
+                  value: {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:01:01Z"}
+                late_repeat:
                   value: {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:01:01Z"}
         "401":
           description: The token is refused or expired. Nothing is recorded.
@@ -95,12 +101,17 @@ paths:
                 token_refused:
                   value: {"outcome": "refused", "problems": [{"code": "UNAUTHORIZED"}], "server_time": "2027-01-04T10:00:31Z"}
         "422":
-          description: Refused. problems lists every thing wrong. Nothing is recorded.
+          description: >-
+            Refused. Nothing from this sending is recorded. problems lists every
+            thing wrong, except for a request that breaks the contract's rules,
+            which is answered with INVALID_REQUEST alone.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/OutcomeReply"
               examples:
+                invalid_request:
+                  value: {"outcome": "refused", "problems": [{"code": "INVALID_REQUEST"}], "server_time": "2027-01-04T10:01:01Z"}
                 missing_part:
                   value: {"outcome": "refused", "problems": [{"code": "MISSING_PART", "part": "conditions"}, {"code": "MISSING_PART", "part": "stock_statements"}], "server_time": "2027-01-04T10:00:31Z"}
                 unknown_shop:
@@ -112,7 +123,9 @@ paths:
                 agreement_not_confirmed:
                   value: {"outcome": "refused", "problems": [{"code": "AGREEMENT_NOT_CONFIRMED"}], "server_time": "2027-01-04T10:00:31Z"}
         "503":
-          description: Failed, including past keep_by. Nothing from the attempt is kept.
+          description: >-
+            Failed, including a new attempt past keep_by. Nothing from this sending
+            is recorded; an offer kept earlier under the same attempt_id stays.
           content:
             application/json:
               schema:
@@ -130,7 +143,7 @@ components:
     LoginRequest:
       type: object
       required: [username, password]
-      description: A wrong or missing value is answered 401.
+      description: A wrong or missing value, a non-string or a body that is not JSON is answered 401.
       properties:
         username: {type: string, examples: ["test-operator"]}
         password: {type: string, examples: ["example-password"]}
@@ -157,7 +170,13 @@ components:
         An offer part that is absent, empty or only spaces is a missing part and
         is answered 422 with MISSING_PART. An absent or false
         shop_agreement_confirmed is answered 422 with AGREEMENT_NOT_CONFIRMED.
-        Parts are untrusted plain text, kept exactly as stated.
+        Parts are untrusted plain text, kept exactly as stated. A body that is
+        not a JSON object, an attempt_id or keep_by that is absent or not in its
+        format, a value of the wrong type (null included), a stock statement
+        outside the two or repeated, and an attempt_id under which an offer with
+        any different part is already kept (compared exactly as sent) are
+        answered 422 with INVALID_REQUEST alone. A refused or expired token is
+        answered 401 first.
       properties:
         attempt_id:
           type: string
@@ -194,9 +213,24 @@ components:
         stock_statements:
           type: array
           items: {type: string, enum: [while_stock_lasts, held_until_end_date]}
-          description: Exactly one value. None or both is answered 422 with MISSING_PART.
+          description: >-
+            Exactly one value. Absent, none or both is answered 422 with
+            MISSING_PART; another or a repeated value with INVALID_REQUEST.
           examples: [["while_stock_lasts"]]
         shop_agreement_confirmed: {type: boolean, examples: [true]}
+    LoginRefused:
+      type: object
+      required: [outcome, problems, server_time]
+      properties:
+        outcome: {type: string, enum: [refused], examples: ["refused"]}
+        problems:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: {type: string, enum: [UNAUTHORIZED], examples: ["UNAUTHORIZED"]}
+        server_time: {type: string, format: date-time, examples: ["2027-01-04T10:00:00Z"]}
     OutcomeReply:
       type: object
       required: [outcome, problems, server_time]
@@ -204,7 +238,7 @@ components:
         outcome: {type: string, enum: [recorded, refused, failed], examples: ["refused"]}
         problems:
           type: array
-          description: Every thing wrong. Empty when outcome is recorded or failed.
+          description: Every thing wrong, or INVALID_REQUEST alone. Empty when outcome is recorded or failed.
           items:
             $ref: "#/components/schemas/Problem"
         server_time:
@@ -224,6 +258,7 @@ components:
             - END_BEFORE_START
             - END_DATE_PAST
             - AGREEMENT_NOT_CONFIRMED
+            - INVALID_REQUEST
             - UNAUTHORIZED
           examples: ["MISSING_PART"]
         part:

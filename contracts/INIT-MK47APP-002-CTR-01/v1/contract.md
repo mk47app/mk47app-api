@@ -32,9 +32,11 @@ Bodies are JSON.
 
 Rules of an attempt:
 
-- **One attempt, one record.** A repeat of an attempt already kept (same `attempt_id`, parts and confirmation unchanged) is answered 200 recorded and records nothing more (requirement REQ-06). A change to any part, a new confirmation, or another record after a recorded outcome takes a new `attempt_id`.
+- **Order of answers.** A refused or expired token is answered 401. Next, a request that breaks this contract's rules for what is sent is answered 422 `INVALID_REQUEST`. Next, a repeat of a kept attempt is answered 200. Next, the other refusals are answered 422. A new attempt that passes all of these and is past `keep_by` is answered 503.
+- **One attempt, one record.** A repeat of an attempt already kept (same `attempt_id` and parts, confirmation true) is answered 200 recorded and records nothing more (requirement REQ-06), also when it arrives after its own `keep_by` or after the end date has passed. A change to any part, a new confirmation, or another record after a recorded outcome takes a new `attempt_id`.
+- **Request rules.** `INVALID_REQUEST` answers: a body that is not a JSON object; `attempt_id` or `keep_by` absent or not in its format; a value of the wrong type, `null` included; a stock statement outside the two, or one of them repeated; and an `attempt_id` under which an offer with any different part is already kept (parts compared exactly as sent). It is the only problem in the reply, with no `part`. A sign-in body that is not JSON, or a `username` or `password` that is not a string, is answered 401 as a wrong or missing value.
 - **Latest time.** mk47app-api keeps nothing after `keep_by`. `keep_by` belongs to one sending: a repeat carries a new one. The consumer works it out from `server_time` in the latest reply plus the time it has measured since. In the signed solution it is 8 seconds after the operator asks, and the consumer reports failure when no reply has arrived at 10 seconds.
-- **All or nothing.** A reply other than 200 means nothing from that sending was recorded. No reply at all does not say whether the offer was kept (see callouts).
+- **All or nothing.** A reply other than 200 means nothing from that sending was recorded; an offer kept earlier under the same `attempt_id` stays as it was. No reply at all does not say whether the offer was kept (see callouts).
 - **Shop.** The name is matched to the known shop ignoring letter case and spaces at either end. The matching only decides which shop is meant; the parts are kept exactly as stated. An identical offer sent as a new attempt is recorded as a separate offer.
 
 ## fields
@@ -49,20 +51,20 @@ Rules of an attempt:
 | `login.problems` | response | array | required | `[{"code": "UNAUTHORIZED"}]` | in the 401 reply only |  |
 | `login.problems.code` | response | string | required | `UNAUTHORIZED` | in the 401 reply only | `UNAUTHORIZED` (closed) |
 | `recordOffer.authorization` | request | string | required | `Bearer example-token` | HTTP Authorization header: Bearer followed by the sign-in token |  |
-| `recordOffer.attempt_id` | request | string | required | `3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d` | UUID, created by the consumer |  |
-| `recordOffer.keep_by` | request | string | required | `2027-01-04T10:00:38Z` | RFC 3339 date-time on mk47app-api's clock |  |
-| `recordOffer.shop` | request | string | required | `Test Shop` | the shop's name; matched ignoring letter case and spaces at either end; absent, empty or only spaces is a missing part |  |
-| `recordOffer.items` | request | string | required | `Basmati rice, 5 kg bag` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length |  |
-| `recordOffer.price_or_discount` | request | string | required | `10% off` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length |  |
-| `recordOffer.conditions` | request | string | required | `No other conditions` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length |  |
-| `recordOffer.start_date` | request | string | required | `2027-01-05` | a real date, YYYY-MM-DD; anything else counts as not stated |  |
-| `recordOffer.end_date` | request | string | required | `2027-01-12` | a real date, YYYY-MM-DD; anything else counts as not stated; not before start_date and not before today where the shop is |  |
-| `recordOffer.stock_statements` | request | array | required | `["while_stock_lasts"]` | exactly one value; none or both is a missing part | `while_stock_lasts`, `held_until_end_date` (closed) |
-| `recordOffer.shop_agreement_confirmed` | request | boolean | required | `true` | must be true to record |  |
+| `recordOffer.attempt_id` | request | string | required | `3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d` | UUID, created by the consumer; absent or not a UUID is INVALID_REQUEST |  |
+| `recordOffer.keep_by` | request | string | required | `2027-01-04T10:00:38Z` | RFC 3339 date-time on mk47app-api's clock; absent or not one is INVALID_REQUEST |  |
+| `recordOffer.shop` | request | string | required | `Test Shop` | the shop's name; matched ignoring letter case and spaces at either end; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST |  |
+| `recordOffer.items` | request | string | required | `Basmati rice, 5 kg bag` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length |  |
+| `recordOffer.price_or_discount` | request | string | required | `10% off` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length |  |
+| `recordOffer.conditions` | request | string | required | `No other conditions` | kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length |  |
+| `recordOffer.start_date` | request | string | required | `2027-01-05` | a real date, YYYY-MM-DD; absent or any other string counts as not stated; not a string is INVALID_REQUEST |  |
+| `recordOffer.end_date` | request | string | required | `2027-01-12` | a real date, YYYY-MM-DD; absent or any other string counts as not stated; not a string is INVALID_REQUEST; not before start_date and not before today where the shop is |  |
+| `recordOffer.stock_statements` | request | array | required | `["while_stock_lasts"]` | exactly one value; absent, none or both is a missing part; not an array, another value or a repeated value is INVALID_REQUEST | `while_stock_lasts`, `held_until_end_date` (closed) |
+| `recordOffer.shop_agreement_confirmed` | request | boolean | required | `true` | must be true to record; absent or false is AGREEMENT_NOT_CONFIRMED; not a boolean is INVALID_REQUEST |  |
 | `recordOffer.outcome` | response | string | required | `recorded` |  | `recorded`, `refused`, `failed` (closed) |
 | `recordOffer.problems` | response | array | required | `[]` | every thing wrong; empty when recorded or failed |  |
-| `recordOffer.problems.code` | response | string | required | `MISSING_PART` | present on each problem | `MISSING_PART`, `UNKNOWN_SHOP`, `END_BEFORE_START`, `END_DATE_PAST`, `AGREEMENT_NOT_CONFIRMED`, `UNAUTHORIZED` (closed) |
-| `recordOffer.problems.part` | response | string | optional | `conditions` | present for MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST | `shop`, `items`, `price_or_discount`, `conditions`, `start_date`, `end_date`, `stock_statements` (closed) |
+| `recordOffer.problems.code` | response | string | required | `MISSING_PART` | present on each problem | `MISSING_PART`, `UNKNOWN_SHOP`, `END_BEFORE_START`, `END_DATE_PAST`, `AGREEMENT_NOT_CONFIRMED`, `INVALID_REQUEST`, `UNAUTHORIZED` (closed) |
+| `recordOffer.problems.part` | response | string | optional | `conditions` | present for MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST; absent otherwise | `shop`, `items`, `price_or_discount`, `conditions`, `start_date`, `end_date`, `stock_statements` (closed) |
 | `recordOffer.server_time` | response | string | required | `2027-01-04T10:00:31Z` | RFC 3339 date-time |  |
 
 ## errors
@@ -76,7 +78,8 @@ Rules of an attempt:
 | recordOffer | 422 | END_BEFORE_START | the end date is before the start date | `outcome`, `problems`, `server_time` | show MSG-03, saying the end date is before the start date |
 | recordOffer | 422 | END_DATE_PAST | the end date is already past by the local date where the shop is | `outcome`, `problems`, `server_time` | show MSG-03, saying the end date is already past |
 | recordOffer | 422 | AGREEMENT_NOT_CONFIRMED | shop_agreement_confirmed is absent or false | `outcome`, `problems`, `server_time` | show MSG-06 |
-| recordOffer | 503 | failed (no code) | the attempt cannot be completed, including past keep_by; nothing is kept | `outcome`, `problems`, `server_time` | show MSG-05; a repeat with nothing changed keeps attempt_id and carries a new keep_by |
+| recordOffer | 422 | INVALID_REQUEST | the request breaks this contract's rules for what is sent (see Request rules); nothing from that sending is recorded | `outcome`, `problems`, `server_time` | show MSG-05; the fault is in the request, so do not send it again unchanged |
+| recordOffer | 503 | failed (no code) | the attempt cannot be completed, including a new attempt past keep_by; nothing from that sending is recorded, and an offer kept earlier stays | `outcome`, `problems`, `server_time` | show MSG-05; a repeat with nothing changed keeps attempt_id and carries a new keep_by |
 
 Several problems can come in one 422 reply; the consumer shows a message for each.
 
@@ -130,6 +133,32 @@ Each pair is in `openapi.yaml` under the same name. A replay needs the set-up us
 
 ```json
 {"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:01:01Z"}
+```
+
+### Late repeat of a kept attempt (`late_repeat`)
+
+The first sending of `recorded`, sent again after its `keep_by`.
+
+`POST /api/v1/offers` -> `200`
+
+```json
+{"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:00:38Z", "shop": "Test Shop", "items": "Basmati rice, 5 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+```
+
+```json
+{"outcome": "recorded", "problems": [], "server_time": "2027-01-04T10:01:01Z"}
+```
+
+### Broken rule: a different offer under a kept attempt_id (`invalid_request`)
+
+`POST /api/v1/offers` -> `422`
+
+```json
+{"attempt_id": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d", "keep_by": "2027-01-04T10:01:08Z", "shop": "Test Shop", "items": "Basmati rice, 10 kg bag", "price_or_discount": "10% off", "conditions": "No other conditions", "start_date": "2027-01-05", "end_date": "2027-01-12", "stock_statements": ["while_stock_lasts"], "shop_agreement_confirmed": true}
+```
+
+```json
+{"outcome": "refused", "problems": [{"code": "INVALID_REQUEST"}], "server_time": "2027-01-04T10:01:01Z"}
 ```
 
 ### Missing parts (`missing_part`)
@@ -222,14 +251,19 @@ Version 1 is the first version of this interface: there is no previous version t
 
 ## callouts
 
-- the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED, the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times: these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes.
+- the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED (INVALID_REQUEST comes from question Q5), the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times: these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes.
+- question Q5 (requests that break the rules, answered INVALID_REQUEST) was answered by someone acting, not by the owner: the answer is provisional until the owner decides it.
+- the consumer's fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the renewed fit question (Q6) is open: this version is not signed off by mk47app-console.
+- read from the solution's sentence that a repeat of a kept attempt is answered as recorded: it also comes before the date refusals: a repeat after the end date has passed is answered recorded.
+- details of question Q5's answer are the author's reading: null is a value of the wrong type, a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat: for the review to check.
+- a sign-in body that is not JSON, or a value that is not a string, is read as the wrong or missing value of question Q2: answered 401; for the review to check.
 - Q3 settles that a shop of only spaces is a missing part; this version reads items, price_or_discount and conditions the same way: an author's reading of requirement REQ-02, for the review to check.
 - the preloaded test shop has no stated name: the shop name in the examples (Test Shop) is illustrative; a replay needs the name that is preloaded.
 - no one is named to set up the test operator, and its username and password are not set: the sign-in values in the examples are made up; a replay needs the values that are set up.
 - requirement REQ-05 is not met when an offer is kept in time and the reply does not reach the operator's screen; the owner accepted this miss for this item (solution question log Q5): a consumer that reports failure for a missing reply can be wrong; a repeat with nothing changed is answered as recorded.
 - nobody has checked that mk47app-api's clock is not reset between a reply and the next attempt; the owner accepted this for this item only until release: if false, an offer can be refused in time or kept after the operator was told it failed.
 - the consumer mk47app-console has no application code yet: no call site could be read; the fields rest on the solution and on the consumer's fit answer (Q4).
-- this run had the bot team's rules file, CLAUDE.md in the folder above the repos, in context as its instructions; it is outside the read scope and so is not in the read list: no content of this paper rests on it.
+- this run had the bot team's rules file, CLAUDE.md in the folder above the repos, and messages from the coordinator session in context; they are outside the read scope and so are not in the read list: the content rests on them only through question Q5's recorded answer.
 
 ## manifest
 
@@ -263,8 +297,33 @@ Version 1 is the first version of this interface: there is no previous version t
   "callouts": [
     {
       "source": "author",
-      "what": "the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED, the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times",
+      "what": "the solution and questions Q1 to Q4 do not name the problem codes other than UNAUTHORIZED (INVALID_REQUEST comes from question Q5), the values of part, the outcome of a 401 reply (written as refused), or the format of attempt_id (written as UUID), dates and times",
       "effect": "these are the author's wire choices; the consumer's fit answer (Q4) listed the things wrong in words, not as codes"
+    },
+    {
+      "source": "contract-questions",
+      "what": "question Q5 (requests that break the rules, answered INVALID_REQUEST) was answered by someone acting, not by the owner",
+      "effect": "the answer is provisional until the owner decides it"
+    },
+    {
+      "source": "contract-questions",
+      "what": "the consumer's fit answer (Q4) was given on a list of problems without INVALID_REQUEST; the renewed fit question (Q6) is open",
+      "effect": "this version is not signed off by mk47app-console"
+    },
+    {
+      "source": "author",
+      "what": "read from the solution's sentence that a repeat of a kept attempt is answered as recorded: it also comes before the date refusals",
+      "effect": "a repeat after the end date has passed is answered recorded"
+    },
+    {
+      "source": "author",
+      "what": "details of question Q5's answer are the author's reading: null is a value of the wrong type, a repeated stock statement is outside the rules, parts are compared exactly as sent, and INVALID_REQUEST comes before the other 422 problems and before a repeat",
+      "effect": "for the review to check"
+    },
+    {
+      "source": "author",
+      "what": "a sign-in body that is not JSON, or a value that is not a string, is read as the wrong or missing value of question Q2",
+      "effect": "answered 401; for the review to check"
     },
     {
       "source": "author",
@@ -300,14 +359,15 @@ Version 1 is the first version of this interface: there is no previous version t
     },
     {
       "source": "author",
-      "what": "this run had the bot team's rules file, CLAUDE.md in the folder above the repos, in context as its instructions; it is outside the read scope and so is not in the read list",
-      "effect": "no content of this paper rests on it"
+      "what": "this run had the bot team's rules file, CLAUDE.md in the folder above the repos, and messages from the coordinator session in context; they are outside the read scope and so are not in the read list",
+      "effect": "the content rests on them only through question Q5's recorded answer"
     }
   ],
   "read": [
     "../mk47app-design/docs/solution/INIT-MK47APP-002.md",
     "../mk47app-meta/docs/prd/INIT-MK47APP-002.md",
     "docs/contracts/INIT-MK47APP-002/CTR-01-questions.md",
+    "docs/contracts/INIT-MK47APP-002/CTR-01-review.md",
     ".claude/skills/write-contract/SKILL.md",
     ".claude/skills/write-contract/references/contract-schema.md",
     "constitution/http-api-conventions.mdc",
@@ -318,7 +378,8 @@ Version 1 is the first version of this interface: there is no previous version t
     "prayog-skills/references/code-access.md",
     "prayog-skills/references/question-message.md",
     "prayog-skills/references/assumptions.md",
-    "prayog-skills/references/manifest-core.md"
+    "prayog-skills/references/manifest-core.md",
+    "prayog-skills/references/decision-packet.md"
   ],
   "code_access": [
     "workspace"
@@ -406,7 +467,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "3f2b8c1a-9d4e-4b7a-8c21-5e6f7a8b9c0d",
       "in": "request",
-      "constraint": "UUID, created by the consumer"
+      "constraint": "UUID, created by the consumer; absent or not a UUID is INVALID_REQUEST"
     },
     {
       "name": "recordOffer.keep_by",
@@ -414,7 +475,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "2027-01-04T10:00:38Z",
       "in": "request",
-      "constraint": "RFC 3339 date-time on mk47app-api's clock"
+      "constraint": "RFC 3339 date-time on mk47app-api's clock; absent or not one is INVALID_REQUEST"
     },
     {
       "name": "recordOffer.shop",
@@ -422,7 +483,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "Test Shop",
       "in": "request",
-      "constraint": "the shop's name; matched ignoring letter case and spaces at either end; absent, empty or only spaces is a missing part"
+      "constraint": "the shop's name; matched ignoring letter case and spaces at either end; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST"
     },
     {
       "name": "recordOffer.items",
@@ -430,7 +491,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "Basmati rice, 5 kg bag",
       "in": "request",
-      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length"
+      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length"
     },
     {
       "name": "recordOffer.price_or_discount",
@@ -438,7 +499,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "10% off",
       "in": "request",
-      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length"
+      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length"
     },
     {
       "name": "recordOffer.conditions",
@@ -446,7 +507,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "No other conditions",
       "in": "request",
-      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; no upper length"
+      "constraint": "kept exactly as stated, as plain text; absent, empty or only spaces is a missing part; not a string is INVALID_REQUEST; no upper length"
     },
     {
       "name": "recordOffer.start_date",
@@ -454,7 +515,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "2027-01-05",
       "in": "request",
-      "constraint": "a real date, YYYY-MM-DD; anything else counts as not stated"
+      "constraint": "a real date, YYYY-MM-DD; absent or any other string counts as not stated; not a string is INVALID_REQUEST"
     },
     {
       "name": "recordOffer.end_date",
@@ -462,7 +523,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": "2027-01-12",
       "in": "request",
-      "constraint": "a real date, YYYY-MM-DD; anything else counts as not stated; not before start_date and not before today where the shop is"
+      "constraint": "a real date, YYYY-MM-DD; absent or any other string counts as not stated; not a string is INVALID_REQUEST; not before start_date and not before today where the shop is"
     },
     {
       "name": "recordOffer.stock_statements",
@@ -472,7 +533,7 @@ Version 1 is the first version of this interface: there is no previous version t
         "while_stock_lasts"
       ],
       "in": "request",
-      "constraint": "exactly one value; none or both is a missing part",
+      "constraint": "exactly one value; absent, none or both is a missing part; not an array, another value or a repeated value is INVALID_REQUEST",
       "values": [
         "while_stock_lasts",
         "held_until_end_date"
@@ -485,7 +546,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": true,
       "example": true,
       "in": "request",
-      "constraint": "must be true to record"
+      "constraint": "must be true to record; absent or false is AGREEMENT_NOT_CONFIRMED; not a boolean is INVALID_REQUEST"
     },
     {
       "name": "recordOffer.outcome",
@@ -521,6 +582,7 @@ Version 1 is the first version of this interface: there is no previous version t
         "END_BEFORE_START",
         "END_DATE_PAST",
         "AGREEMENT_NOT_CONFIRMED",
+        "INVALID_REQUEST",
         "UNAUTHORIZED"
       ],
       "extensible": false
@@ -531,7 +593,7 @@ Version 1 is the first version of this interface: there is no previous version t
       "required": false,
       "example": "conditions",
       "in": "response",
-      "constraint": "present for MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST",
+      "constraint": "present for MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST; absent otherwise",
       "values": [
         "shop",
         "items",
@@ -560,13 +622,16 @@ Version 1 is the first version of this interface: there is no previous version t
     "422 END_BEFORE_START (recordOffer): the end date is before the start date — show MSG-03, saying the end date is before the start date",
     "422 END_DATE_PAST (recordOffer): the end date is already past by the local date where the shop is — show MSG-03, saying the end date is already past",
     "422 AGREEMENT_NOT_CONFIRMED (recordOffer): shop_agreement_confirmed is absent or false — show MSG-06",
-    "503 failed (no code) (recordOffer): the attempt cannot be completed, including past keep_by; nothing is kept — show MSG-05; a repeat with nothing changed keeps attempt_id and carries a new keep_by"
+    "422 INVALID_REQUEST (recordOffer): the request breaks this contract's rules for what is sent; nothing from that sending is recorded — show MSG-05; the fault is in the request, so do not send it again unchanged",
+    "503 failed (no code) (recordOffer): the attempt cannot be completed, including a new attempt past keep_by; nothing from that sending is recorded, and an offer kept earlier stays — show MSG-05; a repeat with nothing changed keeps attempt_id and carries a new keep_by"
   ],
   "examples": [
     "POST /api/v1/auth/login (signed_in) → 200 token, server_time",
     "POST /api/v1/auth/login (refused) → 401 outcome refused, UNAUTHORIZED",
     "POST /api/v1/offers (recorded) → 200 outcome recorded",
     "POST /api/v1/offers (repeat) → 200 outcome recorded",
+    "POST /api/v1/offers (late_repeat) → 200 outcome recorded",
+    "POST /api/v1/offers (invalid_request) → 422 outcome refused, INVALID_REQUEST",
     "POST /api/v1/offers (missing_part) → 422 outcome refused, MISSING_PART conditions, MISSING_PART stock_statements",
     "POST /api/v1/offers (unknown_shop) → 422 outcome refused, UNKNOWN_SHOP shop",
     "POST /api/v1/offers (end_before_start) → 422 outcome refused, END_BEFORE_START end_date",
@@ -596,7 +661,7 @@ Version 1 is the first version of this interface: there is no previous version t
   ],
   "handoff": {
     "stage": "write-contract",
-    "outcome": "pass"
+    "outcome": "needs-input"
   }
 }
 ```

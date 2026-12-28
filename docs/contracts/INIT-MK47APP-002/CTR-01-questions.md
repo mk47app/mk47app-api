@@ -108,3 +108,50 @@ on-behalf-of: kmanoj845
 - applies-to: 1
 - targets: I1
 - asked-to: mk47app-console
+
+## Q5 — What CTR-01 answers to a request that breaks its rules · round 2, 1 of 2
+
+- question: What does mk47app-api answer, under contract CTR-01 (recording an offer), to an attempt that breaks the contract's own rules for what is sent?
+- scenario: a signed-in attempt arrives with a body that is not JSON, with no usable `attempt_id` or `keep_by`, with a value of the wrong type or a stock statement outside the two, or with an `attempt_id` under which a different offer is already kept. The review of version 1 found no reply for any of these, and no paper gives one.
+- example: A signed-in attempt that is not JSON, lacks a usable `attempt_id` or `keep_by`, has a value of the wrong type or a stock statement outside the two, or reuses the `attempt_id` of a kept offer with any part or the confirmation changed (compared exactly as sent), is answered 422 with `outcome` `refused` and the single problem `INVALID_REQUEST`. Nothing from that sending is recorded and an offer already kept is unchanged. The console shows message MSG-05 (not recorded, try again) and uses a new `attempt_id` next time. A null value counts as absent, and absent parts and unreal dates are answered as before.
+- recommendation: B — the console's developer can act on it, where A invites repeating a request that can never succeed. It costs one code, added before version 1 is signed, so it breaks nothing.
+- rests-on: the earlier answer names 200, 422, 401 and 503 and gives no reply for a faulty request [observed: Q1]; no console code exists yet that depends on the set of codes [observed: origin/develop of mk47app-console at 36763b9]; a changed part or a new confirmation makes a new attempt [observed: mk47app-design docs/solution/INIT-MK47APP-002.md § decisions SLD-02]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | 503, `outcome` `failed`, `problems` empty; nothing from that sending is recorded | No new code; the console shows message MSG-05 (not recorded, try again) as for any failure | A fault in the request looks like a passing failure, so the same request may be repeated and fail again |
+| **B** | 422, `outcome` `refused`, one problem with the new code `INVALID_REQUEST` and no part; nothing from that sending is recorded | The console and the logs can tell a faulty request from a passing failure | One code more than the consumer's fit answer listed; the console has to map it to message MSG-05 |
+| **C** | A wrong type or unknown stock statement counts as that part not stated (422 with the existing codes); a bad body, `attempt_id`, `keep_by` or reused `attempt_id` is answered as in A | No new code, and a faulty part is named | Two rules to build and test; the operator may be told a part is missing when the fault is the console's |
+
+- raiser: tech-lead
+- blocks: true
+- kind: contract-scope
+- answer: A signed-in attempt that breaks the contract's own rules for what is sent is answered 422, outcome `refused`, with exactly one problem, code `INVALID_REQUEST`, no `part`, and `server_time`. Nothing from that sending is recorded, and an offer already kept under the same `attempt_id` stays as it was. This covers a body that is not JSON, an `attempt_id` or `keep_by` that is absent or malformed, a value of the wrong type, a stock statement outside the two, and an `attempt_id` under which a different offer is already kept. mk47app-console shows message MSG-05 (not recorded, try again). Cases that already have an answer keep it: an absent, empty or only-spaces part, neither or both stock statements, and a start or end date that is not a real date stay `MISSING_PART`; an absent or false confirmation stays `AGREEMENT_NOT_CONFIRMED`; a refused or expired token stays 401; a valid attempt past `keep_by` stays 503.
+- answered-by: acting
+- round: 2
+- applies-to: 1
+- targets: I2
+
+## Q6 — Does version 1 of CTR-01, as now changed, still serve mk47app-console? · round 2, 2 of 2
+
+- question: Does version 1 of contract CTR-01 (recording an offer) still serve mk47app-console, now that it has one more reply than when you said it fits?
+- scenario: you said "Fits" (question Q4) to a list of problems mk47app-api can report. The contract's review found requests with no reply, so one was added: if the console itself sends something broken (unreadable data, a missing attempt identity or time limit, a value of the wrong kind, or an already used attempt identity with a different offer), mk47app-api refuses it with the new problem `INVALID_REQUEST`, records nothing from that sending, and the operator sees message MSG-05 (the offer was not recorded, try again). Also made explicit: sending an already recorded attempt again is answered "recorded", even if it arrives late. Only the consumer's owner can say this still fits.
+- example: mk47app-console, answered by its owner: version 1 of contract CTR-01, with the `INVALID_REQUEST` refusal shown as message MSG-05 (not recorded, try again), fits the console's use.
+- recommendation: A — a correctly built console never receives the new refusal, and when one does the operator sees a message that already exists. Nothing the operator does or states changes.
+- rests-on: the new reply and the late repeat are written in this version [observed: Q5 and mk47app-design docs/solution/INIT-MK47APP-002.md § contracts CTR-01]; mk47app-console has no application code yet [observed: origin/develop of mk47app-console at 36763b9]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | Fits: the changed version 1 serves the console's use | The contract can go back to review now | The console has no code yet, so a gap found while building it means changing the contract |
+| **B** | Misfits: something the console needs is missing or wrong, named in your words | The gap is fixed before either repo builds | The contract waits for the change and a new sign-off |
+
+- raiser: tech-lead
+- blocks: true
+- kind: contract-fit
+- answer: 
+- round: 2
+- applies-to: 1
+- targets: I1
+- asked-to: mk47app-console
