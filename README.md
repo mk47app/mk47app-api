@@ -30,6 +30,32 @@ Settings are environment variables. `make run` exports a local `.env` file if th
 | `LOG_FORMAT` | `text` | `text` or `json` |
 | `APP_HOST` | `127.0.0.1` | Listen address |
 | `APP_PORT` | `8000` | Listen port |
+| `SHOP_NAME` | none, required | The test shop's name |
+| `SHOP_TIME_ZONE` | none, required | The shop's IANA time zone name |
+| `JWT_PRIVATE_KEY_PATH` | none, required | PEM file of the RSA private key that signs sign-in tokens, not encrypted |
+| `JWT_PUBLIC_KEY_PATH` | none, required | PEM file of the matching public key |
+| `OPERATOR_USERNAME` | none | The test operator's username, never a real person's name |
+| `OPERATOR_PASSWORD_HASH` | none | Salted scrypt hash of the test operator's password |
+
+The service refuses to start on a missing, blank or unusable value, naming the setting and never its
+value. The one exception is the operator: with both `OPERATOR_USERNAME` and `OPERATOR_PASSWORD_HASH`
+absent or blank it starts and logs a warning. Setting only one of them is refused.
+
+### Keys and password hash
+
+Make a key pair for each place the service runs:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
+openssl pkey -in private.pem -pubout -out public.pem
+```
+
+Make the value of `OPERATOR_PASSWORD_HASH`. The script asks for the password, or reads one line from
+standard input; it takes no arguments.
+
+```bash
+.venv/bin/python scripts/make_password_hash.py
+```
 
 Key files and `.env` are ignored by git and must never be committed.
 

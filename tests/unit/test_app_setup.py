@@ -11,13 +11,15 @@ from typing import Any
 
 import pytest
 import uvicorn
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 from injector import singleton
 from pydantic import ValidationError
 
 from src import main as main_module
 from src.app import create_app
 from src.business_services.base_business_service import BaseBusinessService
-from src.configs.settings import AppSettings, LogFormatType, LogLevelType
+from src.configs.settings import AppSettings, LogFormatType, LogLevelType, ServiceSettings
 from src.di import dependency_container
 from src.exceptions.base import BaseAppException
 from src.infra_services.base_infra_service import BaseInfraService
@@ -140,6 +142,34 @@ def test_the_container_is_refused_before_it_is_configured() -> None:
         dependency_container.get_container()
 
 
+@pytest.fixture
+def service_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Valid test values for the settings the application needs to start (TSK-W1-02)."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_path = tmp_path / "private.pem"
+    private_path.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    public_path = tmp_path / "public.pem"
+    public_path.write_bytes(
+        key.public_key().public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+    )
+    monkeypatch.setenv("SHOP_NAME", "Test Shop")
+    monkeypatch.setenv("SHOP_TIME_ZONE", "Europe/London")
+    monkeypatch.setenv("JWT_PRIVATE_KEY_PATH", str(private_path))
+    monkeypatch.setenv("JWT_PUBLIC_KEY_PATH", str(public_path))
+    ServiceSettings.reset_instance()
+    yield
+    ServiceSettings.reset_instance()
+
+
+@pytest.mark.usefixtures("service_settings")
 def test_the_application_starts_and_stops_its_services_in_order(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
