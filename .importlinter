@@ -1,0 +1,30 @@
+[importlinter]
+root_packages =
+    src
+
+[importlinter:contract:layer-architecture]
+name = Layered architecture, no upward imports
+type = layers
+layers =
+    src.api
+    src.business_services
+    src.database.postgres.repository
+    src.database.postgres.schema
+
+[importlinter:contract:api-not-database]
+name = Routes reach the database only through business services
+type = forbidden
+source_modules =
+    src.api
+forbidden_modules =
+    src.database
+allow_indirect_imports = True
+
+[importlinter:contract:business-not-orm]
+name = Business services do not import the ORM schema
+type = forbidden
+source_modules =
+    src.business_services
+forbidden_modules =
+    src.database.postgres.schema
+allow_indirect_imports = True

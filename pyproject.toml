@@ -1,0 +1,51 @@
+[tool.poetry]
+name = "mk47app-api"
+version = "0.1.0"
+description = "mk47app API service"
+authors = ["mk47app"]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.13"
+# Pinned to the versions the spec checked (SDC-01).
+fastapi = "0.169.1"
+starlette = "1.11.2"
+pydantic = "2.14.4"
+uvicorn = "0.58.0"
+# SDC-07 relies on Uvicorn's h11 request cycle (ASM-30).
+h11 = "0.16.0"
+sqlalchemy = { version = "^2.1", extras = ["asyncio"] }
+asyncpg = "^0.32"
+alembic = "^1.20"
+pyjwt = "^2.15"
+cryptography = "^51.0"
+loguru = "^0.8"
+injector = "^0.24"
+
+[tool.poetry.group.dev.dependencies]
+black = "26.12.0"
+ruff = "0.17.8"
+pyright = "^1.1.414"
+import-linter = "^2.18"
+pre-commit = "^4.7"
+pytest = "^9.2"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
