@@ -1,5 +1,7 @@
 """The token check, made before anything of the request's body is read."""
 
+from typing import Any
+
 import jwt
 from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
@@ -60,10 +62,19 @@ class AuthMiddleware:
                 token.strip(),
                 self._public_key,
                 algorithms=[TOKEN_ALGORITHM],
-                options={"require": ["sub", "exp"]},
+                # PyJWT reads the system time; the times are judged below by the service's clock.
+                options={"require": ["sub", "exp"], "verify_exp": False, "verify_iat": False},
             )
         except jwt.InvalidTokenError:
             return None
-        if claims["sub"] != self._operator_username:
+        if claims["sub"] != self._operator_username or not self._is_current(claims):
             return None
         return AuthContext(username=self._operator_username)
+
+    def _is_current(self, claims: dict[str, Any]) -> bool:
+        """Not expired, and not issued later than now. A time that is not a number is refused."""
+        now = self._clock.now().timestamp()
+        expires, issued = claims["exp"], claims.get("iat")
+        if not (isinstance(expires, int | float) and expires > now):
+            return False
+        return issued is None or (isinstance(issued, int | float) and issued <= now)

@@ -16,7 +16,7 @@ import time
 import uuid
 from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +33,7 @@ from src.common.auth.password_hash import hash_password
 from src.configs.settings import AppSettings, ServiceSettings
 from src.di import dependency_container
 from src.logging.setup import get_logger
+from src.utils.clock import Clock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "make_password_hash.py"
@@ -331,7 +332,9 @@ def test_tcs_060_with_no_operator_every_sign_in_and_token_is_refused(
     assert configured.password not in warnings[0]
 
 
-@pytest.mark.parametrize("failing", ["verify_password", "issue_token"])
+# The first two faults are before a token exists; the third is after one is issued, so that a
+# token written to the log would be seen.
+@pytest.mark.parametrize("failing", ["verify_password", "issue_token", "Clock.server_time"])
 def test_tcs_061_a_fault_during_sign_in_shows_no_detail(
     failing: str,
     configured: Configured,
@@ -471,6 +474,28 @@ def test_tcs_084_an_unreadable_sign_in_is_401_with_no_part(
     ):
         _assert_unauthorized(reply)
         assert "part" not in reply.json()["problems"][0]
+
+
+def test_the_token_times_are_judged_by_the_service_clock(
+    configured: Configured, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spec § decisions SDC-02: 12 hours by the clock that issued the token, not another one."""
+    ahead = timedelta(days=60)
+
+    def shifted_now(_: Clock) -> datetime:
+        return datetime.now(UTC) + ahead
+
+    monkeypatch.setattr(Clock, "now", shifted_now)
+
+    with _running() as service:
+        token = service.sign_in(USERNAME, configured.password).json()["token"]
+        assert service.record(f"Bearer {token}").status != 401
+
+        ahead += timedelta(hours=12)
+        assert service.record(f"Bearer {token}").status == 401
+
+        ahead = timedelta()
+        assert service.record(f"Bearer {token}").status == 401
 
 
 @pytest.mark.parametrize(
