@@ -18,7 +18,9 @@ model: claude-opus-5-6
 
 ## summary
 
-The package passes. It does what the PRD and contract CTR-01 (recording an offer) ask, and no finding is critical. Three rows fail as should-fix: the test cases (S5), what each task is given (S8) and agreement between the papers (S9). Seven points are for the owner. Reviewed at commit 27f3a65.
+The package passes. It does what the PRD and contract CTR-01 (recording an offer) ask, and no finding is critical. The owner's comment, to refuse dates not in the contract's format and test it, is met: the spec refuses them and three cases test it. Three rows fail as should-fix: the test cases (S5), what each task is given (S8) and agreement between the papers (S9). The main one is that the spec still calls the owner's answers provisional. Reviewed at commit c65a824.
+
+This review replaces the one made at 27f3a65, before the owner's answers and the revised test cases.
 
 ## rows
 
@@ -26,14 +28,14 @@ The package passes. It does what the PRD and contract CTR-01 (recording an offer
 |---|---|---|---|
 | S1 | PASS | none | Checked REQ by REQ against the PRD. The 10-second screen bound (REQ-04) and dropping a confirmation (REQ-07) are mk47app-console's by the signed solution. |
 | S2 | PASS | none | Agrees with the grounding's as-built and gaps; GRI-01 to GRI-06 are each resolved. No REQ is widened. |
-| S3 | PASS | none | Operations, order of answers, request rules, errors and version agree with the contract. The sign-in 500 is stated as not listed by the contract. |
+| S3 | PASS | none | Operations, order of answers, request rules, errors and version agree with the contract, including the date format. The sign-in 500 is stated as not listed by the contract. |
 | S4 | PASS | none | The ADR's two options both satisfy the PRD and CTR-01 and differ at run time in what key can make a token. No spec-only decision passes the ADR test. None is deferred. |
-| S5 | FAIL | should-fix | Findings 1 and 2. |
+| S5 | FAIL | should-fix | Findings 1 and 2. The two test case findings of the last review are fixed. |
 | S6 | PASS | none | Same data, holder and lifetime as the PRD's data flows. Refused and failed attempts are not kept. |
 | S7 | PASS | none | Wave 1 is provable without the store; wave 2 by `make test`, which needs a person's PostgreSQL 16. TSK-W2-04's live check is a person's and names no command, but `make test` already exercises every REQ of the wave. |
-| S8 | FAIL | should-fix | Findings 3, 4 and 5. |
-| S9 | FAIL | should-fix | Findings 6, 7 and 8. |
-| S10 | PASS | none | The readings that touch what the operator sees are put to the owner, not decided as product rules. See the owner points. |
+| S8 | FAIL | should-fix | Findings 8, 9 and 10. The work manifest has not changed since the last review. |
+| S9 | FAIL | should-fix | Findings 3 to 7. |
+| S10 | PASS | none | The readings that touch what the operator sees now have the owner's recorded answer (decisions.md Q2, Q4, Q5, Q6 and Q7). |
 
 The verbatim quote for each row is in the manifest.
 
@@ -43,24 +45,21 @@ The verbatim quote for each row is in the manifest.
 
 Findings, all should-fix:
 
-1. (S5) The contract sends `part: end_date` with END_BEFORE_START and END_DATE_PAST. Neither BEH-04 (spec.md lines 50-52) nor TCS-017, TCS-020, TCS-021, TCS-022 and TCS-025 (test-cases.md lines 130, 148, 154, 160, 178) says so, so a reply without `part`, or with another one, passes every case. TCS callout line 554 says reply fields were not checked against the contract.
-2. (S5) TCS-007 (test-cases.md line 69) has no compact or week date, such as 20270310 or 2027-W10-3. A common Python date parser accepts both, and the contract accepts only YYYY-MM-DD.
-3. (S8) Task contexts leave out what the task needs (manifest.yaml). TSK-W2-02 and TSK-W1-03 do not list the contract files, and TSK-W2-02 lacks `src/configs/settings.py` and `src/utils/clock.py`, though it checks the shop name and today's date (lines 594-603). TSK-W2-03 lacks the spec's interfaces section, the clock and `src/infra_services/postgres_service.py`, though it must pass ACT-05 and ACT-08 and open a new connection (lines 664-683).
-4. (S8) Cases and tests are tied to tasks that cannot run them. TCS-002, TCS-044, TCS-045, TCS-046 and TCS-062 cover TSK-W2-01 but send an attempt, and the route comes in TSK-W2-02. TCS-066 covers TSK-W1-02 with the database URL, which TSK-W2-01 adds; that task does not list the wave 1 unit tests its new required setting may break. TSK-W2-03 must pass ACT-08 without REQ-08 in `implements` or the sign-in tests in its files.
-5. (S8) The time allowed for looking up a kept offer (behaviour step 3) is not stated. BEH-05 (spec.md line 54) limits only the store work of a new attempt to the time left to `keep_by`; a repeat may arrive after it, so a builder has to invent the limit. SDC-07 also does not say how long a commit that gives no answer is waited for before it counts as unclear. SDC-01 does not name `cryptography`, which PyJWT needs for RS256.
-6. (S9) BEH-05 (spec.md line 55) says an unsettled commit is the one case with no reply. SDC-07 (lines 222-226), ACT-06 and TCS-040 also send no reply after a successful commit when the handler fails or is cancelled.
-7. (S9) ASM-29 is `carried` to the plan (manifest.yaml line 943), but the spec's manifest has no callout for it, which the assumptions reference asks for. The gate would not show it.
-8. (S9) The work manifest has TSK-W1-01 implement REQ-01 (lines 27-29); the spec's trace of REQ-01 (spec.md line 395) lists only TSK-W2-01 and TSK-W2-02. ACT-13's text also leaves out the database URL that TCS-066 tests, and ACT-06's leaves out the encoding check of TCS-043.
+1. (S5) TCS-065 (test-cases.md line 418) says no reply holds a token, and its steps include a sign-in that succeeds. Contract CTR-01 (recording an offer) requires `token` in that reply, so the case fails a correct service. ACT-10 (spec.md line 268) says the same. The token in the 200 sign-in reply has to be the stated exception.
+2. (S5) The contract sends `part` only with MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST, and never as null. No case checks that `part` is absent with AGREEMENT_NOT_CONFIRMED, INVALID_REQUEST or UNAUTHORIZED (for example TCS-023, TCS-010, TCS-056), so a reply with `part: null` passes every case.
+3. (S9) The spec still says the owner has not answered, but decisions.md records the owner's answer to all seven questions and the ADR is `accepted`. Out of date in spec.md: lines 23-24 (answers provisional), 195-196 (late keep left open), 229-231 (store away left for the owner), 251-253 (MSG-07 reading) and callouts 300-303 (one says the ADR stays proposed). Out of date in manifest.yaml: the status notes of ASM-25 and ASM-26 (lines 884, 899). The gate prints these callouts to the signer. decisions.md is dropped at the spec gate, so the out-of-date words are what would stay in the merged papers.
+4. (S9) The spec's review record (spec.md line 407) says the owner's date comment is 'not yet applied to the spec or the test cases'. The test cases now apply it (TCS-012, TCS-072, TCS-073), and BEH-02 (line 44) already refuses any date not written YYYY-MM-DD. The record should say so.
+5. (S9) BEH-04 (spec.md lines 50-52) still does not say that END_BEFORE_START and END_DATE_PAST carry `part: end_date`. The contract does and the cases now expect it. Carried from the last review.
+6. (S9) BEH-05 (spec.md line 55) says an unclear commit is the one case with no reply. SDC-07 (lines 222-226), ACT-06 and TCS-040 also send no reply when the handler fails or is cancelled after a successful commit. Carried from the last review.
+7. (S9) ASM-29 is `carried` to the plan (manifest.yaml line 943), but the spec's manifest has no callout for it, so the gate does not show it. TSK-W1-01 implements REQ-01 in the work manifest, but the trace (spec.md line 395) leaves it out. ACT-13 does not name the database URL (TCS-074) and ACT-06 does not name the encoding check (TCS-043). Carried from the last review.
+8. (S8) Task contexts still leave out what the task needs (manifest.yaml). TSK-W2-02 and TSK-W1-03 do not list the contract files. TSK-W2-02 lacks `src/configs/settings.py` and `src/utils/clock.py`, though it checks the shop name and today's date (lines 594-603). TSK-W2-03 lacks the spec's interfaces section, the clock and `src/infra_services/postgres_service.py` (lines 669-682). Carried from the last review.
+9. (S8) TSK-W2-01 adds a required database URL and an encoding check at start, but does not list the wave 1 tests that start the service (`tests/unit/test_settings.py`, `tests/unit/test_auth.py`), which TCS-079 and TCS-080 need to keep passing. TSK-W2-03 must pass ACT-08 without REQ-08 in `implements` or the sign-in tests in its files (line 689). Carried from the last review; the cases tied to the wrong task are fixed.
+10. (S8) Three things a builder would have to invent. There is no time limit for looking up a kept offer (behaviour step 3): BEH-05 (spec.md line 54) limits only a new attempt. SDC-07 does not say how long a commit that gives no answer is waited for before it counts as unclear. SDC-01 does not name `cryptography`, which PyJWT needs for RS256. Carried from the last review.
 
-For the owner to accept or reject; none was decided here:
+For the owner; neither was decided here:
 
-- All seven spec questions, including the ADR, were answered by someone acting for the tech lead. The ADR stays proposed.
-- SDC-05: a stall after the trigger and before the commit completes can keep an offer slightly after `keep_by`, against the contract's words.
-- SDC-07: with the store away for more than 10 seconds, the console reports failure though the offer may be kept. The owner's acceptance of the lost-reply miss names a lost reply only.
-- SDC-09: with only one operator value, or an unreadable hash, the service does not start, so an attempt does not get MSG-07 (this person cannot record an offer).
-- BEH-02: a part holding only a tab or a line break is recorded as stated. It follows the contract's words 'only spaces'; REQ-02 speaks of empty conditions.
-- SDC-03: a complete offer with U+0000 or an unpaired surrogate is never recorded (ASM-26).
-- ASM-25 to ASM-28 were accepted by someone acting, not by the owner.
+- ASM-27 (shop settings and operator username do not change while offers are kept) and ASM-28 (no clock reset between the readings and the commit) are marked as accepted by someone acting. The owner accepted 'the listed limits', but decisions.md does not list these two. The owner should say whether the acceptance covers them.
+- The owner's date comment is read as covering `keep_by` as well as the two dates. The wrong-format replies are the contract's: MISSING_PART for a date, INVALID_REQUEST for `keep_by`.
 
 ## manifest
 
@@ -72,6 +71,8 @@ For the owner to accept or reject; none was decided here:
     "docs/spec/INIT-MK47APP-002/manifest.yaml",
     "docs/spec/INIT-MK47APP-002/test-cases.md",
     "docs/spec/INIT-MK47APP-002/questions.md",
+    "docs/spec/INIT-MK47APP-002/decisions.md",
+    "docs/spec/INIT-MK47APP-002/review.md",
     "docs/specification/adr/adr-0001-service-issues-sign-in-token.md",
     "docs/grounding/INIT-MK47APP-002/report.md",
     "docs/grounding/INIT-MK47APP-002/solution.md",
@@ -82,7 +83,6 @@ For the owner to accept or reject; none was decided here:
     "constitution/python-tooling.mdc",
     "constitution/database-migrations.mdc",
     "constitution/testing-verify-flows.mdc",
-    "constitution/dependency-injection.mdc",
     "constitution/infra-services.mdc",
     "constitution/repository-pattern.mdc",
     "constitution/http-api-conventions.mdc",
@@ -102,28 +102,28 @@ For the owner to accept or reject; none was decided here:
       "artifact": "spec",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/spec.md",
-      "commit": "27f3a655ad79ed1dfb4669c3cea96e1e27f6c5b8",
+      "commit": "c65a8249de852222293979f8907a1cc6e849e967",
       "status": "unsigned"
     },
     {
       "artifact": "test-cases",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/test-cases.md",
-      "commit": "27f3a655ad79ed1dfb4669c3cea96e1e27f6c5b8",
+      "commit": "c65a8249de852222293979f8907a1cc6e849e967",
       "status": "unsigned"
     },
     {
       "artifact": "work-manifest",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/manifest.yaml",
-      "commit": "27f3a655ad79ed1dfb4669c3cea96e1e27f6c5b8",
+      "commit": "c65a8249de852222293979f8907a1cc6e849e967",
       "status": "unsigned"
     },
     {
       "artifact": "grounding-report",
       "repo": "mk47app/mk47app-api",
       "path": "docs/grounding/INIT-MK47APP-002/report.md",
-      "commit": "27f3a655ad79ed1dfb4669c3cea96e1e27f6c5b8",
+      "commit": "c65a8249de852222293979f8907a1cc6e849e967",
       "status": "unsigned"
     }
   ],
@@ -150,19 +150,24 @@ For the owner to accept or reject; none was decided here:
     },
     {
       "source": "judge",
-      "what": "the bot team's rules file, the user's global instructions and memory index were in this run's context, outside the read scope; this run also opened the write-spec ADR reference and the prayog workflow file",
-      "effect": "no row rests on them, except that the ADR test in S4 is also stated in this skill's own checks"
+      "what": "the bot team's rules file, the user's global instructions and memory index, and the owner's message to the launching session were in this run's context, outside the read scope; this run also read the review validator, searched the resolve-spec skill for the word comment, and ran the checks of write-tests, resolve-spec and the spec gate",
+      "effect": "no row rests on them; the owner's answers are taken from decisions.md and the spec's review record"
     },
     {
       "source": "spec",
       "what": "the run-time checks behind ASM-22, ASM-23, ASM-24 and ASM-30 have no script in the repo and were not repeated here",
       "effect": "they rest on the author's report until TCS-036, TCS-040, TCS-044 and TCS-058 run in the build"
+    },
+    {
+      "source": "review-spec",
+      "what": "the test cases were revised after the last review but the spec and test cases both still say round 1, so this review is round 1 too and replaces the last one",
+      "effect": "history is empty; the last review's failing rows are listed in carried, and its text is in git at 17d438f"
     }
   ],
   "rows": {
     "S1": {
       "verdict": "PASS",
-      "quote": "dates is written as one row and answered 200 recorded. Parts are kept exactly as sent: no trimming, case",
+      "quote": "that is absent, empty or holds both values. Each is a `MISSING_PART` with its `part`. Nothing is written.",
       "source": "docs/spec/INIT-MK47APP-002/spec.md",
       "severity": "none"
     },
@@ -174,7 +179,7 @@ For the owner to accept or reject; none was decided here:
     },
     "S3": {
       "verdict": "PASS",
-      "quote": "The signed contract `contracts/INIT-MK47APP-002-CTR-01/v1/contract.md` and its `openapi.yaml` govern. Nothing here",
+      "quote": "only spaces; `start_date` or `end_date` that is absent or not a real date written `YYYY-MM-DD`; `stock_statements`",
       "source": "docs/spec/INIT-MK47APP-002/spec.md",
       "severity": "none"
     },
@@ -197,7 +202,7 @@ For the owner to accept or reject; none was decided here:
     },
     "S5": {
       "verdict": "FAIL",
-      "quote": "- Then: 422 with END_BEFORE_START only; no row.",
+      "quote": "- Then: No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key.",
       "source": "docs/spec/INIT-MK47APP-002/test-cases.md",
       "severity": "should-fix"
     },
@@ -221,14 +226,14 @@ For the owner to accept or reject; none was decided here:
     },
     "S9": {
       "verdict": "FAIL",
-      "quote": "runs out the answer is 503. The one case with no reply is an unclear commit that cannot yet be settled (BEH-06).",
+      "quote": "tech lead. Those answers are provisional until the owner confirms them.",
       "source": "docs/spec/INIT-MK47APP-002/spec.md",
       "severity": "should-fix"
     },
     "S10": {
       "verdict": "PASS",
-      "quote": "sends no MSG-07. The owner should confirm this reading.",
-      "source": "docs/spec/INIT-MK47APP-002/spec.md",
+      "quote": "Accepted limit: a service that refuses to start cannot show the cannot-record message.",
+      "source": "docs/spec/INIT-MK47APP-002/decisions.md",
       "severity": "none"
     }
   },
@@ -237,62 +242,76 @@ For the owner to accept or reject; none was decided here:
     "reasons": [
       {
         "id": "1",
-        "text": "The contract sends `part: end_date` with END_BEFORE_START and END_DATE_PAST. Neither BEH-04 (spec.md lines 50-52) nor TCS-017, TCS-020, TCS-021, TCS-022 and TCS-025 (test-cases.md lines 130, 148, 154, 160, 178) says so, so a reply without `part`, or with another one, passes every case. TCS callout line 554 says reply fields were not checked against the contract.",
+        "text": "TCS-065 (test-cases.md line 418) says no reply holds a token, and its steps include a sign-in that succeeds. Contract CTR-01 (recording an offer) requires `token` in that reply, so the case fails a correct service. ACT-10 (spec.md line 268) says the same. The token in the 200 sign-in reply has to be the stated exception.",
         "rows": [
           "S5"
         ]
       },
       {
         "id": "2",
-        "text": "TCS-007 (test-cases.md line 69) has no compact or week date, such as 20270310 or 2027-W10-3. A common Python date parser accepts both, and the contract accepts only YYYY-MM-DD.",
+        "text": "The contract sends `part` only with MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST, and never as null. No case checks that `part` is absent with AGREEMENT_NOT_CONFIRMED, INVALID_REQUEST or UNAUTHORIZED (for example TCS-023, TCS-010, TCS-056), so a reply with `part: null` passes every case.",
         "rows": [
           "S5"
         ]
       },
       {
         "id": "3",
-        "text": "Task contexts leave out what the task needs (manifest.yaml). TSK-W2-02 and TSK-W1-03 do not list the contract files, and TSK-W2-02 lacks `src/configs/settings.py` and `src/utils/clock.py`, though it checks the shop name and today's date (lines 594-603). TSK-W2-03 lacks the spec's interfaces section, the clock and `src/infra_services/postgres_service.py`, though it must pass ACT-05 and ACT-08 and open a new connection (lines 664-683).",
+        "text": "The spec still says the owner has not answered, but decisions.md records the owner's answer to all seven questions and the ADR is `accepted`. Out of date in spec.md: lines 23-24 (answers provisional), 195-196 (late keep left open), 229-231 (store away left for the owner), 251-253 (MSG-07 reading) and callouts 300-303 (one says the ADR stays proposed). Out of date in manifest.yaml: the status notes of ASM-25 and ASM-26 (lines 884, 899). The gate prints these callouts to the signer. decisions.md is dropped at the spec gate, so the out-of-date words are what would stay in the merged papers.",
         "rows": [
-          "S8"
+          "S9"
         ]
       },
       {
         "id": "4",
-        "text": "Cases and tests are tied to tasks that cannot run them. TCS-002, TCS-044, TCS-045, TCS-046 and TCS-062 cover TSK-W2-01 but send an attempt, and the route comes in TSK-W2-02. TCS-066 covers TSK-W1-02 with the database URL, which TSK-W2-01 adds; that task does not list the wave 1 unit tests its new required setting may break. TSK-W2-03 must pass ACT-08 without REQ-08 in `implements` or the sign-in tests in its files.",
+        "text": "The spec's review record (spec.md line 407) says the owner's date comment is 'not yet applied to the spec or the test cases'. The test cases now apply it (TCS-012, TCS-072, TCS-073), and BEH-02 (line 44) already refuses any date not written YYYY-MM-DD. The record should say so.",
         "rows": [
-          "S8"
+          "S9"
         ]
       },
       {
         "id": "5",
-        "text": "The time allowed for looking up a kept offer (behaviour step 3) is not stated. BEH-05 (spec.md line 54) limits only the store work of a new attempt to the time left to `keep_by`; a repeat may arrive after it, so a builder has to invent the limit. SDC-07 also does not say how long a commit that gives no answer is waited for before it counts as unclear. SDC-01 does not name `cryptography`, which PyJWT needs for RS256.",
+        "text": "BEH-04 (spec.md lines 50-52) still does not say that END_BEFORE_START and END_DATE_PAST carry `part: end_date`. The contract does and the cases now expect it. Carried from the last review.",
         "rows": [
-          "S8"
+          "S9"
         ]
       },
       {
         "id": "6",
-        "text": "BEH-05 (spec.md line 55) says an unsettled commit is the one case with no reply. SDC-07 (lines 222-226), ACT-06 and TCS-040 also send no reply after a successful commit when the handler fails or is cancelled.",
+        "text": "BEH-05 (spec.md line 55) says an unclear commit is the one case with no reply. SDC-07 (lines 222-226), ACT-06 and TCS-040 also send no reply when the handler fails or is cancelled after a successful commit. Carried from the last review.",
         "rows": [
           "S9"
         ]
       },
       {
         "id": "7",
-        "text": "ASM-29 is `carried` to the plan (manifest.yaml line 943), but the spec's manifest has no callout for it, which the assumptions reference asks for. The gate would not show it.",
+        "text": "ASM-29 is `carried` to the plan (manifest.yaml line 943), but the spec's manifest has no callout for it, so the gate does not show it. TSK-W1-01 implements REQ-01 in the work manifest, but the trace (spec.md line 395) leaves it out. ACT-13 does not name the database URL (TCS-074) and ACT-06 does not name the encoding check (TCS-043). Carried from the last review.",
         "rows": [
           "S9"
         ]
       },
       {
         "id": "8",
-        "text": "The work manifest has TSK-W1-01 implement REQ-01 (lines 27-29); the spec's trace of REQ-01 (spec.md line 395) lists only TSK-W2-01 and TSK-W2-02. ACT-13's text also leaves out the database URL that TCS-066 tests, and ACT-06's leaves out the encoding check of TCS-043.",
+        "text": "Task contexts still leave out what the task needs (manifest.yaml). TSK-W2-02 and TSK-W1-03 do not list the contract files. TSK-W2-02 lacks `src/configs/settings.py` and `src/utils/clock.py`, though it checks the shop name and today's date (lines 594-603). TSK-W2-03 lacks the spec's interfaces section, the clock and `src/infra_services/postgres_service.py` (lines 669-682). Carried from the last review.",
         "rows": [
-          "S9"
+          "S8"
         ]
       },
       {
         "id": "9",
+        "text": "TSK-W2-01 adds a required database URL and an encoding check at start, but does not list the wave 1 tests that start the service (`tests/unit/test_settings.py`, `tests/unit/test_auth.py`), which TCS-079 and TCS-080 need to keep passing. TSK-W2-03 must pass ACT-08 without REQ-08 in `implements` or the sign-in tests in its files (line 689). Carried from the last review; the cases tied to the wrong task are fixed.",
+        "rows": [
+          "S8"
+        ]
+      },
+      {
+        "id": "10",
+        "text": "Three things a builder would have to invent. There is no time limit for looking up a kept offer (behaviour step 3): BEH-05 (spec.md line 54) limits only a new attempt. SDC-07 does not say how long a commit that gives no answer is waited for before it counts as unclear. SDC-01 does not name `cryptography`, which PyJWT needs for RS256. Carried from the last review.",
+        "rows": [
+          "S8"
+        ]
+      },
+      {
+        "id": "11",
         "text": "S1 and S7 pass, no failing row is critical and S10 passes, so the rows derive pass. The three failing rows are for the builder, or for a revision if the owner wants one.",
         "rows": [
           "S1",
@@ -309,7 +328,21 @@ For the owner to accept or reject; none was decided here:
   },
   "round": 1,
   "history": [],
-  "carried": [],
+  "carried": [
+    {
+      "row": "S5",
+      "status": "resolved",
+      "quote": "- Then: 422 with one problem, END_BEFORE_START with part end_date; no row."
+    },
+    {
+      "row": "S8",
+      "status": "still-open"
+    },
+    {
+      "row": "S9",
+      "status": "still-open"
+    }
+  ],
   "escalation": null,
   "handoff": {
     "stage": "review-spec",
