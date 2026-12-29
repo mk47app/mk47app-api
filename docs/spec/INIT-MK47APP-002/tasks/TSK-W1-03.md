@@ -23,6 +23,12 @@ body the framework rejects is answered with the contract's shape and echoes noth
 `INVALID_REQUEST` elsewhere. The framework's default 422 is taken out of the generated API description. A fault during
 sign-in is a bare 500.
 
+After the change review's findings at head `e142b61` (pull request #20), two things changed. The log half of TCS-061
+could not fail, because the service started before the output was captured; the test now starts the service itself,
+reads the output after the service has stopped and requires the forced fault to be in it. With a line that logs the
+password added to a scratch copy of `AuthService.sign_in`, the earlier test passed (2 passed) and the new one fails
+(2 failed). The generated description also no longer holds the framework's two unused validation schemas (REQ-08).
+
 The tests send real HTTP requests to the service on a loopback port, with no new dependency. Besides the cases, they
 check that sign-in is the only public path, the generated description, and the reply to a rejected body outside
 sign-in.
@@ -43,7 +49,10 @@ sign-in.
 
 ## deviations
 
-None.
+Q1 (security-handling), answered by whoever is acting, not by the owner: no minimum RSA key size is added in this
+task. The 2048-bit minimum is an open spec question for the tech lead, to be settled before anyone but the test
+operator uses the service or before it is deployed, whichever is first. Until then, use only keys made with the README
+command. The source is the decider bot's comment on ticket mk47app/mk47app-api#8. The question is recorded below.
 
 ## manifest
 
@@ -108,9 +117,16 @@ None.
     "src/di/modules/business_services_module.py"
   ],
   "commits": [
-    "7ec4e95e3306e08f26ab5d58e95900eaaf2791db"
+    "7ec4e95e3306e08f26ab5d58e95900eaaf2791db",
+    "074e196b13140abe5cbd94ee1ed83e281c9b9b18"
   ],
-  "deviations": [],
+  "deviations": [
+    {
+      "q": "Q1",
+      "kind": "security-handling",
+      "decision": "leave TSK-W1-03 as it is; the 2048-bit RSA minimum is a spec question for the tech lead, to be settled before anyone but the test operator uses the service or before it is deployed (provisional, answered by acting)"
+    }
+  ],
   "sources": [
     {
       "artifact": "work-manifest",
@@ -150,7 +166,7 @@ None.
     {
       "source": "author",
       "what": "TSK-W1-02's start-up check accepts an RSA key shorter than 2048 bits; the spec states no minimum and src/configs/settings.py is not a file of this task",
-      "effect": "unchanged here; it is an open question for the tech lead"
+      "effect": "unchanged here; answered provisionally (Q1, acting): still an open spec question for the tech lead"
     },
     {
       "source": "author",
@@ -161,6 +177,11 @@ None.
       "source": "author",
       "what": "the first read of the work-manifest printed more than this task's entry: top-level fields and the entries of TSK-W1-01 and TSK-W1-02, cut short in the output; the run also had CLAUDE.md files and the coordinator's messages in context",
       "effect": "reading wider than the skill's read scope; nothing in the build rests on it"
+    },
+    {
+      "source": "author",
+      "what": "the run that fixed the review findings printed the decision_kinds block of prayog-skills/delivery-contract.yaml, which the skill's read scope does not list, to name Q1's kind; its search for TCS-061 in the test cases also printed the lines after that case",
+      "effect": "reading wider than the skill's read scope; the build does not rest on it, only Q1's kind name does"
     }
   ],
   "read": [
@@ -200,7 +221,11 @@ None.
     "prayog-skills/references/next-step.md",
     "prayog-skills/references/question-message.md",
     "prayog-skills/references/forge-reads.md",
-    "prayog-skills/references/sources.md"
+    "prayog-skills/references/sources.md",
+    "src/api/v1/error_handlers.py",
+    "tests/unit/test_auth.py",
+    "docs/spec/INIT-MK47APP-002/tasks/TSK-W1-03.md",
+    "prayog-skills/delivery-contract.yaml"
   ],
   "handoff": {
     "stage": "build-task",
@@ -230,3 +255,26 @@ None.
   }
 }
 ```
+
+## Q1 — RSA key size · round 1, 1 of 1
+
+- question: Should the service refuse to start with an RSA key shorter than 2048 bits?
+- scenario: the operator starts the service with a 1024-bit key pair; the start-up check accepts it, the signed spec states no minimum key size, and the settings file that holds the check is not a file of task TSK-W1-03.
+- example: The 2048-bit minimum for the sign-in key is an open spec question for the tech lead; until it is settled, use only keys made with the README command.
+- recommendation: A — The signed spec sets no key size, and changing it is not for this task or for whoever is acting. Exposure is low while nothing is deployed and there is one test operator.
+- rests-on: the spec's decision SDC-02 states no minimum key size [observed: docs/spec/INIT-MK47APP-002/spec.md, SDC-02]; nothing is deployed and there is one test operator [observed: the decider's comment on ticket mk47app/mk47app-api#8]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | Leave TSK-W1-03 as it is, and raise the 2048-bit minimum as a spec question for the tech lead, to be settled before anyone but the test operator uses the service or before it is deployed, whichever is first | The signed spec and the task's declared files stay as they are | Until it is settled, a short key is accepted at start |
+| **B** | Set the 2048-bit minimum now, as a change to the signed spec | A short key is refused at start | A spec change is an escalation for the tech lead in person, and the settings file is not a file of this task |
+
+- raiser: software-engineer
+- blocks: false
+- kind: security-handling
+- answer: Leave TSK-W1-03 as it is, and raise the 2048-bit minimum as a spec question for the tech lead. It has to be settled before anyone but the test operator uses the service, or before it is deployed, whichever is first.
+- answered-by: acting
+- round: 1
+- applies-to: 1
+- targets: SDC-02
