@@ -29,6 +29,13 @@ reads the output after the service has stopped and requires the forced fault to 
 password added to a scratch copy of `AuthService.sign_in`, the earlier test passed (2 passed) and the new one fails
 (2 failed). The generated description also no longer holds the framework's two unused validation schemas (REQ-08).
 
+After the second review's findings at head `63705ef`, two more things changed. The token half of TCS-061 could not
+fail, because both forced faults happened before a token existed; a third fault now happens after the token is issued
+(`Clock.server_time` raising inside `sign_in`). And the token's `exp` and `iat` are judged by the service's clock, which
+issued it, not by the system time (BEH-09, REQ-08); a test that sets the clock 60 days ahead failed before that change.
+Each half of TCS-061 was checked in scratch copies: a wrong status, a contract body, the internal detail in the reply,
+the password in the reply, the token in the reply, a logged password and a logged token each made a TCS-061 test fail.
+
 The tests send real HTTP requests to the service on a loopback port, with no new dependency. Besides the cases, they
 check that sign-in is the only public path, the generated description, and the reply to a rejected body outside
 sign-in.
@@ -118,7 +125,8 @@ command. The source is the decider bot's comment on ticket mk47app/mk47app-api#8
   ],
   "commits": [
     "7ec4e95e3306e08f26ab5d58e95900eaaf2791db",
-    "074e196b13140abe5cbd94ee1ed83e281c9b9b18"
+    "074e196b13140abe5cbd94ee1ed83e281c9b9b18",
+    "d492be9f43135be05816a52eb54db505cfc04753"
   ],
   "deviations": [
     {
@@ -182,6 +190,16 @@ command. The source is the decider bot's comment on ticket mk47app/mk47app-api#8
       "source": "author",
       "what": "the run that fixed the review findings printed the decision_kinds block of prayog-skills/delivery-contract.yaml, which the skill's read scope does not list, to name Q1's kind; its search for TCS-061 in the test cases also printed the lines after that case",
       "effect": "reading wider than the skill's read scope; the build does not rest on it, only Q1's kind name does"
+    },
+    {
+      "source": "author",
+      "what": "two earlier attempts at the second review's findings were dropped, without being pushed, because they read files outside the skill's read scope; this is a new build made from the reviewer's comment on the pull request",
+      "effect": "neither dropped attempt's commit or record is part of this branch; the stops are on pull request #20"
+    },
+    {
+      "source": "author",
+      "what": "exp and iat are now checked in the middleware and no longer by PyJWT; a later case that sets the service's Clock also sets the time the token is judged by",
+      "effect": "the check refuses a time that is not a number, an expiry at or before now and an issue time after now"
     }
   ],
   "read": [
@@ -225,7 +243,9 @@ command. The source is the decider bot's comment on ticket mk47app/mk47app-api#8
     "src/api/v1/error_handlers.py",
     "tests/unit/test_auth.py",
     "docs/spec/INIT-MK47APP-002/tasks/TSK-W1-03.md",
-    "prayog-skills/delivery-contract.yaml"
+    "prayog-skills/delivery-contract.yaml",
+    "prayog-skills/references/stop.md",
+    ".github/prayog/policy.json"
   ],
   "handoff": {
     "stage": "build-task",
