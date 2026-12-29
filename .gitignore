@@ -1,0 +1,21 @@
+# Environment and local settings
+.env
+.env.*
+!.env.example
+tests/config.yaml
+
+# Key files are never committed (SDC-02)
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.der
+
+# Python and tools
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.import_linter_cache/
