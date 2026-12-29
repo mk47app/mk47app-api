@@ -20,8 +20,9 @@ mk47app-api signs the one test operator in, checks each attempt to record an off
 contract CTR-01 (recording an offer), version 1. The repo holds no product code, so the service is built from nothing.
 Nothing is deployed, and no operation gives a recorded offer back.
 
-The seven questions of this spec (`questions.md`) were all answered by someone acting for the tech lead, not by the
-tech lead. Those answers are provisional until the owner confirms them.
+The seven questions of this spec (`questions.md`) were first answered by someone acting for the tech lead, and the
+owner has since confirmed those answers. The limits the owner accepted are stated where they apply. ASM-27 and ASM-28
+were not among them: they are accepted only by the one acting.
 
 ## behaviour
 
@@ -48,11 +49,13 @@ answers it:
 - BEH-03 (REQ-11, unknown shop): a stated shop that differs from the configured shop name, ignoring letter case and
   spaces at either end, is `UNKNOWN_SHOP` with part `shop`. Nothing is written.
 - BEH-04 (REQ-03, dates that cannot be true): when both dates are real, an end date before the start date is
-  `END_BEFORE_START`; a real end date before today in the shop's time zone is `END_DATE_PAST`. Both can be returned.
-  An end date of today is accepted.
+  `END_BEFORE_START`; a real end date before today in the shop's time zone is `END_DATE_PAST`. Each carries
+  `part: end_date`. Both can be returned. An end date of today is accepted.
 - BEH-05 (REQ-04, an outcome for every attempt): every `recordOffer` reply, and the 401 of sign-in, carries
   `outcome`, `problems` and `server_time`; a sign-in that succeeds carries `token` and `server_time`. Before a commit, the store work of a new attempt gets at most the time left to `keep_by`; when that
-  runs out the answer is 503. The one case with no reply is an unclear commit that cannot yet be settled (BEH-06).
+  runs out the answer is 503. No reply is sent while an unclear commit cannot yet be settled (BEH-06), and, once a
+  commit may have kept the offer, none is sent if the caller is gone, the service stops or the handler fails or is
+  cancelled (SDC-07).
   The 10-second bound on the screen is mk47app-console's to keep.
 - BEH-06 (REQ-05, all or nothing): the whole offer, confirmation, who and when are written in one transaction, or
   nothing is. A fault known to be before the commit is answered 503 at once. A commit refused by the `keep_by`
@@ -146,7 +149,7 @@ Owner: mk47app-api.
 module-boundary, spec only. The service follows the repo's layered layout: `src/main.py`, `src/app.py`, `configs`,
 `logging`, `di`, `infra_services`, `business_services`, `database/postgres`, `models`, `exceptions`, `api/v1`,
 `common`. It includes the base classes the dependency injection rule names for business and infra services. Python 3.12, Poetry with a committed lock, FastAPI, Pydantic 2, Uvicorn with `h11`, SQLAlchemy 2 async with
-`asyncpg`, Alembic, PyJWT, loguru, injector. Pinned to what this spec's run checked: FastAPI 0.169.1, Starlette 1.11.2,
+`asyncpg`, Alembic, PyJWT with `cryptography` (which RS256 needs), loguru, injector. Pinned to what this spec's run checked: FastAPI 0.169.1, Starlette 1.11.2,
 Pydantic 2.14.4, Uvicorn 0.58.0. `make setup`, `make check` and `make test` are as the tooling rule lays them out. The two
 migration scripts the rule names come from a chassis that is not in this repo, so they are written here to that rule.
 Rationale: the constitution already sets these.
@@ -168,8 +171,8 @@ in one transaction. If a new attempt passes every other check but a part holds U
 service checks for this before writing and answers 503 with empty `problems`; nothing is recorded and the character
 is never dropped or replaced. The comparison with a kept offer also handles these characters. No ADR.
 
-Known limit: such an offer is never recorded, though every part was stated. It rests on operators not typing these
-characters (ASM-26), to be settled again before real shops.
+Known limit, accepted by the owner (Q2): such an offer is never recorded, though every part was stated. It rests on
+operators not typing these characters (ASM-26), to be settled again before real shops.
 
 ### SDC-04: the test shop and test operator (resolves GRI-04)
 
@@ -193,7 +196,7 @@ after its `keep_by`. It is assumed that neither clock is reset between the readi
 
 Known limit: a late keep is not impossible. A stall after the trigger has run and before the commit completes can
 keep an offer slightly after `keep_by`. It is not covered by the accepted clock risk (ASM-18) or the accepted
-lost-reply miss, and is left open for the owner to accept or reject.
+lost-reply miss; the owner accepted it as a limit of its own (Q5).
 
 ### SDC-06: reading and answering (resolves GRI-05)
 
@@ -226,9 +229,8 @@ interface, spec only, Q7.
   cancellation. The Uvicorn server class sets a stop signal as shutdown begins, and no graceful-shutdown timeout is
   configured. This relies on Uvicorn's internals (ASM-30), so the version is pinned and ACT-06 proves it.
 
-Known limit, left for the owner: if the store is away for more than 10 seconds, the console reports failure although
-the offer may be kept. Reading this as part of the accepted lost-reply miss is the reading of the person acting, not
-the owner's. No ADR.
+Known limit, accepted by the owner (Q7): if the store is away for more than 10 seconds, the console reports failure
+although the offer may be kept. No ADR.
 
 ### SDC-08: how the store is tested (resolves GRI-01)
 
@@ -250,7 +252,7 @@ required at start. A well-formed hash of another password answers 401 at sign-in
 
 The PRD says every attempt is refused with MSG-07 (this person cannot record an offer) until the operator is set up.
 This is read as covering attempts that reach a running service: a service that refuses to start records nothing and
-sends no MSG-07. The owner should confirm this reading.
+sends no MSG-07. The owner confirmed this and accepted that limit (Q4).
 
 ## acceptance-tests
 
@@ -261,14 +263,14 @@ sends no MSG-07. The owner should confirm this reading.
 | ACT-03 | REQ-11 | Given a configured shop / when another name is sent / then `UNKNOWN_SHOP`; the same name in other case and with end spaces is accepted | unit |
 | ACT-04 | REQ-03 | Given a shop time zone and a fixed clock around midnight there / when the end date is before the start, yesterday, or today / then `END_BEFORE_START`, `END_DATE_PAST`, accepted | unit |
 | ACT-05 | REQ-04 | Given malformed, invalid UTF-8, deeply nested, non-object and empty bodies, and a missing or wrong Content-Type, sent over HTTP / when the token is good / then 422 `INVALID_REQUEST` (401 on sign-in) in the contract's shape, never 500 or a framework reply, nothing echoed; a write held past `keep_by` before commit ends as 503 | integration |
-| ACT-06 | REQ-05 | Given a real PostgreSQL / when the commit is held past the limit, when the connection is lost around a commit that did and did not keep, when the store stays away, when the handler raises or is cancelled, before and after a successful commit, when the caller goes away, and when the service stops / then 503 and no row; 200 or 503 as settled; no bytes at all while unsettled; the asking insert leaves no row; U+0000 and a surrogate give 503 and no row | integration |
+| ACT-06 | REQ-05 | Given a real PostgreSQL / when the commit is held past the limit, when the connection is lost around a commit that did and did not keep, when the store stays away, when the handler raises or is cancelled, before and after a successful commit, when the caller goes away, when the service stops, and when the database encoding is not UTF8 at start / then the service refuses to start; 503 and no row; 200 or 503 as settled; no bytes at all while unsettled; the asking insert leaves no row; U+0000 and a surrogate give 503 and no row | integration |
 | ACT-07 | REQ-06 | Given a kept attempt / when it is repeated after its `keep_by` and after its end date, and when two sendings arrive together / then 200 and one row; a different part is `INVALID_REQUEST` | integration |
 | ACT-08 | REQ-08 | Given no token, a bad, expired or other-operator token, wrong sign-in values, and no operator set up (both absent, both blank, an earlier token), and a sign-in value with an unpaired surrogate / when asked / then 401 and no row; a refused token with a bad body is 401 and a good token with the same body is 422 | integration |
 | ACT-09 | REQ-09 | Given a recorded offer / then the row has the configured username and the time; refused and failed attempts leave no row | integration |
-| ACT-10 | REQ-10 | Given the running app / when its routes, replies and captured logs are inspected / then only the two operations exist, the generated description has no default 422, and no submitted value, password or token appears | unit |
+| ACT-10 | REQ-10 | Given the running app / when its routes, replies and captured logs are inspected / then only the two operations exist, the generated description has no default 422, and no submitted value, password or token appears, except the `token` that the 200 sign-in reply carries | unit |
 | ACT-11 | REQ-07 | Given the confirmation absent or false / when sent / then `AGREEMENT_NOT_CONFIRMED`, no row; `null` or a non-boolean is `INVALID_REQUEST` | unit |
 | ACT-12 | REQ-05 | Given clocks of service and database set apart, and an attempt held past its `keep_by` / when it commits / then it is not kept, and an attempt in time is kept | integration |
-| ACT-13 | REQ-08 | Given a missing, blank or unusable shop setting or key file, only one operator value, or an unreadable hash / when the service starts / then it refuses, naming the setting and never its value | unit |
+| ACT-13 | REQ-08 | Given a missing, blank or unusable shop setting or key file, a missing or blank database URL, only one operator value, or an unreadable hash / when the service starts / then it refuses, naming the setting and never its value | unit |
 
 ## waves
 
@@ -289,7 +291,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
 {
   "prd": "INIT-MK47APP-002",
   "grounding": "docs/grounding/INIT-MK47APP-002/report.md",
-  "round": 1,
+  "round": 2,
   "sources": [
     {"artifact": "grounding-report", "repo": "mk47app/mk47app-api", "path": "docs/grounding/INIT-MK47APP-002/report.md", "commit": "14ee87b353eeb330293e5cfb2cd14b59d849b445", "status": "unsigned"},
     {"artifact": "solution", "repo": "mk47app/mk47app-design", "path": "docs/solution/INIT-MK47APP-002.md", "commit": "650a00a72bcbde59b85066c8a7cf5f96b482742d", "status": "signed"},
@@ -297,16 +299,20 @@ trial; the shop's name and time zone, the operator's values and the key files fo
   ],
   "callouts": [
     {"source": "grounding-report", "what": "the grounding report is on this lane's branch, not the integration branch", "effect": "it is signed with this spec"},
-    {"source": "spec-questions", "what": "all seven questions, including the ADR decision, were answered by someone acting for the tech lead", "effect": "provisional until the owner confirms them; the ADR stays proposed"},
-    {"source": "spec-decisions", "what": "a stall after the keep_by trigger and before the commit completes can keep an offer slightly late (SDC-05)", "effect": "open for the owner to accept or reject; not covered by ASM-18 or the lost-reply miss"},
-    {"source": "spec-decisions", "what": "if the store is away past 10 seconds the console reports failure though the offer may be kept (SDC-07)", "effect": "reading it as within the accepted lost-reply miss is the acting reading, not the owner's"},
-    {"source": "prd", "what": "the PRD line on MSG-07 before an operator is set up is read as covering attempts that reach a running service (SDC-09)", "effect": "the owner should confirm; a service that refuses to start sends no MSG-07"},
-    {"source": "spec-decisions", "what": "a complete offer holding U+0000 or an unpaired surrogate is never recorded (SDC-03)", "effect": "a review may weigh this against REQ-01; settle before real shops (ASM-26)"},
+    {"source": "spec-decisions", "what": "a stall after the keep_by trigger and before the commit completes can keep an offer slightly late (SDC-05)", "effect": "a limit the owner accepted (question Q5); it is not covered by ASM-18 or the lost-reply miss"},
+    {"source": "spec-decisions", "what": "if the store is away past 10 seconds the console reports failure though the offer may be kept (SDC-07)", "effect": "a limit the owner accepted (question Q7)"},
+    {"source": "prd", "what": "the PRD line on MSG-07 before an operator is set up is read as covering attempts that reach a running service (SDC-09)", "effect": "the owner confirmed it (question Q4): a service that refuses to start sends no MSG-07"},
+    {"source": "spec-decisions", "what": "a complete offer holding U+0000 or an unpaired surrogate is never recorded (SDC-03)", "effect": "a limit the owner accepted (question Q2); settle before real shops (ASM-26)"},
+    {"source": "assumption", "ref": "ASM-27", "what": "that the shop settings and the operator username stay the same while test offers are kept was accepted by someone acting for the tech lead, not by the owner", "effect": "if false, a stored offer has to be tied to a shop and operator record"},
+    {"source": "assumption", "ref": "ASM-28", "what": "that neither clock is reset between the two readings and the commit was accepted by someone acting for the tech lead, not by the owner", "effect": "if false, the time limit has to be taken another way"},
+    {"source": "assumption", "ref": "ASM-29", "what": "nobody has checked that mk47app-console sends Content-Type application/json and no field CTR-01 does not name; handed to the plan", "effect": "if false, a request from the console is refused as invalid, or a field it sends is silently ignored"},
     {"source": "spec-decisions", "what": "the migration revision is not applied by an agent (SDC-08)", "effect": "a person applies it, or gives permission, before the trial"},
-    {"source": "spec-decisions", "what": "a part holding only tabs or line breaks is not a missing part: the contract's 'only spaces' is taken as written", "effect": "such a part is kept as sent; wider white space would be a change to CTR-01's reading for its owner"},
-    {"source": "author", "what": "this run checked ASM-22, ASM-23, ASM-24 and ASM-30 itself in throwaway local set-ups (PostgreSQL 16.16 in a container it started and removed; FastAPI 0.169.1, Starlette 1.11.2, Pydantic 2.14.4, Uvicorn 0.58.0 with h11), with the scripts not kept in the repo", "effect": "tests ACT-05, ACT-06 and ACT-08 repeat the checks in the repo"},
-    {"source": "author", "what": "this run revised an uncommitted draft of the spec, work-manifest and ADR by an earlier writer, whose own run had read a file outside the read scope; this run read its inputs itself, did not open that file, and took the integration branch from .github/prayog/policy.json and the source commits from prayog upstream", "effect": "the read list is this run's own"},
-    {"source": "author", "what": "this run had the bot team's rules file (CLAUDE.md above the repos), the user's global instructions and memory index, and the launching session's task message in context; they are outside the read scope and so are not in the read list", "effect": "no content of this paper rests on them beyond what the recorded answers say"}
+    {"source": "spec-decisions", "what": "a part holding only tabs or line breaks is not a missing part: the contract's 'only spaces' is taken as written", "effect": "a limit the owner accepted (question Q6): such a part is kept as sent"},
+    {"source": "author", "what": "the round 1 run checked ASM-22, ASM-23, ASM-24 and ASM-30 itself in throwaway local set-ups (PostgreSQL 16.16 in a container it started and removed; FastAPI 0.169.1, Starlette 1.11.2, Pydantic 2.14.4, Uvicorn 0.58.0 with h11), with the scripts not kept in the repo", "effect": "tests ACT-05, ACT-06 and ACT-08 repeat the checks in the repo"},
+    {"source": "author", "what": "the round 1 run revised an uncommitted draft of the spec, work-manifest and ADR by an earlier writer, whose own run had read a file outside the read scope; it read its inputs itself, did not open that file, and took the integration branch from .github/prayog/policy.json and the source commits from prayog upstream", "effect": "the read list is that of the round 1 and round 2 runs, not of the earlier writer"},
+    {"source": "author", "what": "both runs had the bot team's rules file (CLAUDE.md above the repos), the user's global instructions and memory index, and the launching session's task message in context; they are outside the read scope and so are not in the read list", "effect": "no content of this paper rests on them beyond what the recorded answers say"},
+    {"source": "author", "what": "round 2 corrects the findings of the spec review and changes no decision; the last sentence of the review record below dates from before the revised test cases", "effect": "the owner's date comment is applied: BEH-02 refuses any date not written YYYY-MM-DD, and TCS-012, TCS-072 and TCS-073 test it"},
+    {"source": "review-spec", "what": "two things a builder needs are not decided: a time limit for looking up a kept offer (behaviour step 3), and how long a commit that gives no answer is waited for before it counts as unclear (SDC-07)", "effect": "open; neither was chosen in this revision"}
   ],
   "read": [
     "docs/grounding/INIT-MK47APP-002/report.md",
@@ -346,7 +352,11 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     "prayog-skills/references/assumptions.md",
     "prayog-skills/references/manifest-core.md",
     "prayog-skills/references/ids.md",
-    "prayog-skills/delivery-contract.yaml"
+    "prayog-skills/delivery-contract.yaml",
+    "prayog-skills/references/escalation.md",
+    "docs/spec/INIT-MK47APP-002/review.md",
+    "docs/spec/INIT-MK47APP-002/decisions.md",
+    "docs/spec/INIT-MK47APP-002/test-cases.md"
   ],
   "behaviour": [
     {"id": "BEH-01", "req": "REQ-01"},
@@ -392,7 +402,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     {"id": "SDC-09", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-08"], "resolves": ["GRI-04"], "decision": "The operator is not set up only when username and hash are both absent or blank: the service starts, answers 401 and warns; one value alone or an unreadable hash is refused at start", "rationale": "answer to Q4: meets the PRD's refusal while a half-done set-up fails fast", "q": "Q4"}
   ],
   "traces": [
-    {"req": "REQ-01", "behaviour": ["BEH-01"], "tasks": ["TSK-W2-01", "TSK-W2-02"], "acceptance": ["ACT-01"]},
+    {"req": "REQ-01", "behaviour": ["BEH-01"], "tasks": ["TSK-W1-01", "TSK-W2-01", "TSK-W2-02"], "acceptance": ["ACT-01"]},
     {"req": "REQ-02", "behaviour": ["BEH-02"], "tasks": ["TSK-W2-02"], "acceptance": ["ACT-02"]},
     {"req": "REQ-11", "behaviour": ["BEH-03"], "tasks": ["TSK-W1-02", "TSK-W2-02"], "acceptance": ["ACT-03"]},
     {"req": "REQ-03", "behaviour": ["BEH-04"], "tasks": ["TSK-W2-02"], "acceptance": ["ACT-04"]},
@@ -400,7 +410,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     {"req": "REQ-05", "behaviour": ["BEH-06"], "tasks": ["TSK-W2-01", "TSK-W2-03"], "acceptance": ["ACT-06", "ACT-12"]},
     {"req": "REQ-06", "behaviour": ["BEH-07"], "tasks": ["TSK-W2-03"], "acceptance": ["ACT-07"]},
     {"req": "REQ-07", "behaviour": ["BEH-08"], "tasks": ["TSK-W2-02"], "acceptance": ["ACT-11"]},
-    {"req": "REQ-08", "behaviour": ["BEH-09"], "tasks": ["TSK-W1-02", "TSK-W1-03"], "acceptance": ["ACT-08", "ACT-13"]},
+    {"req": "REQ-08", "behaviour": ["BEH-09"], "tasks": ["TSK-W1-02", "TSK-W1-03", "TSK-W2-03"], "acceptance": ["ACT-08", "ACT-13"]},
     {"req": "REQ-09", "behaviour": ["BEH-10"], "tasks": ["TSK-W2-01", "TSK-W2-02"], "acceptance": ["ACT-09"]},
     {"req": "REQ-10", "behaviour": ["BEH-11"], "tasks": ["TSK-W2-02", "TSK-W2-04"], "acceptance": ["ACT-10"]}
   ],

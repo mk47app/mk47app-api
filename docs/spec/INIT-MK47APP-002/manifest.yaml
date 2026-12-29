@@ -265,7 +265,7 @@
           ],
           "exit": {
             "criteria": [
-              "ACT-13 passes",
+              "ACT-13 passes, except its database URL case, which TSK-W2-01 adds",
               "the operator is not set up only when both values are absent or blank, and a WARNING names both settings",
               "the script takes no password argument"
             ],
@@ -357,7 +357,9 @@
               "src/configs/settings.py",
               "src/common/auth/password_hash.py",
               "src/di/dependency_container.py",
-              "src/business_services/base_business_service.py"
+              "src/business_services/base_business_service.py",
+              "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
+              "contracts/INIT-MK47APP-002-CTR-01/v1/openapi.yaml"
             ]
           },
           "depends_on": [
@@ -480,6 +482,18 @@
             {
               "path": ".env.example",
               "action": "modify"
+            },
+            {
+              "path": "tests/unit/test_app_setup.py",
+              "action": "modify"
+            },
+            {
+              "path": "tests/unit/test_settings.py",
+              "action": "modify"
+            },
+            {
+              "path": "tests/unit/test_auth.py",
+              "action": "modify"
             }
           ],
           "context": {
@@ -499,7 +513,10 @@
               "README.md",
               "src/configs/settings.py",
               ".env.example",
-              "src/infra_services/base_infra_service.py"
+              "src/infra_services/base_infra_service.py",
+              "tests/unit/test_app_setup.py",
+              "tests/unit/test_settings.py",
+              "tests/unit/test_auth.py"
             ]
           },
           "depends_on": [
@@ -511,7 +528,9 @@
               "the table matches the data section and the trigger is initially deferred",
               "the revision under postgres_migrations/versions/ is made by the create script and edited only to add the trigger, with a matching downgrade",
               "make test fails without TEST_DATABASE_URL and skips nothing",
-              "no migration is applied by an agent"
+              "no migration is applied by an agent",
+              "the database URL case of ACT-13 passes, and the service refuses to start on a database that is not UTF8",
+              "the wave 1 tests still pass with the new required setting and the start-up check"
             ],
             "proof": {
               "kind": "integration",
@@ -599,7 +618,11 @@
               "src/models/offer_models.py",
               "src/di/dependency_container.py",
               "src/api/v1/error_handlers.py",
-              "src/di/modules/business_services_module.py"
+              "src/di/modules/business_services_module.py",
+              "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
+              "contracts/INIT-MK47APP-002-CTR-01/v1/openapi.yaml",
+              "src/configs/settings.py",
+              "src/utils/clock.py"
             ]
           },
           "depends_on": [
@@ -625,7 +648,8 @@
           "implements": [
             "REQ-04",
             "REQ-05",
-            "REQ-06"
+            "REQ-06",
+            "REQ-08"
           ],
           "files": [
             {
@@ -659,6 +683,10 @@
             {
               "path": "src/app.py",
               "action": "modify"
+            },
+            {
+              "path": "tests/unit/test_auth.py",
+              "action": "modify"
             }
           ],
           "context": {
@@ -670,7 +698,8 @@
               "behaviour",
               "data",
               "decisions",
-              "acceptance-tests"
+              "acceptance-tests",
+              "interfaces"
             ],
             "adrs": [],
             "code-paths": [
@@ -678,7 +707,10 @@
               "src/database/postgres/repository/offer_repository.py",
               "src/api/v1/offer_routes.py",
               "src/main.py",
-              "src/app.py"
+              "src/app.py",
+              "src/utils/clock.py",
+              "src/infra_services/postgres_service.py",
+              "tests/unit/test_auth.py"
             ]
           },
           "depends_on": [
@@ -881,7 +913,7 @@
         "stage": "release"
       },
       "status": "accepted-risk",
-      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "status_note": "Accepted by the owner (spec question Q1: the token is valid 12 hours); to be settled again before real shops or staff use the product",
       "if_false": "the lifetime is changed",
       "shown_false_by": "a token is used by someone else, or the operator is signed out in the middle of recording more than once a day"
     },
@@ -896,7 +928,7 @@
         "stage": "release"
       },
       "status": "accepted-risk",
-      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "status_note": "The owner accepted that such an offer is never saved (spec question Q2); to be settled again before real shops or staff use the product",
       "if_false": "the parts are stored in a form that keeps every string",
       "shown_false_by": "one complete offer is answered 503 for such a character"
     },
