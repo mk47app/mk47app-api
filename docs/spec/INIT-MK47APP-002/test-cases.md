@@ -26,6 +26,8 @@ service's `server_time`. A case changes only what it names. All values are test 
 "Row" and "store" mean the `offers` table of the spec's data section, read directly by the test: no operation returns it.
 Store, trigger and concurrency cases run against a real PostgreSQL 16 named by `TEST_DATABASE_URL` and do not skip
 without it (SDC-08). "No row" means the store is unchanged.
+A problem carries `part` only with MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST; on every other
+problem the member is absent, never null.
 
 ### TCS-001 (happy, CTR-01; covers ACT-01, TSK-W2-02, TSK-W2-04)
 
@@ -255,13 +257,13 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: The caller closes the connection.
 - Then: Nothing is sent and the asking of the store stops; no extra row is left.
 
-### TCS-039 (negative, BEH-06; covers ACT-06)
+### TCS-039 (negative, BEH-06; covers ACT-06, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; a real server process; an unclear commit not yet settled, the caller still connected.
 - When: The service is told to stop.
 - Then: The connection closes with zero bytes of reply and the service finishes stopping.
 
-### TCS-040 (negative, BEH-06; covers ACT-06)
+### TCS-040 (negative, BEH-06; covers ACT-06, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; a real server process; a commit sent and not refused.
 - When: An unexpected fault is raised, and separately the request is cancelled, once before the outcome is known and once after a successful commit.
@@ -279,7 +281,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: A shop value holding U+0000 is sent; and an attempt with U+0000 in items and confirmation false.
 - Then: The first is 422 UNKNOWN_SHOP and the second 422 AGREEMENT_NOT_CONFIRMED; the refusals come before the unkeepable character; no row.
 
-### TCS-043 (negative, BEH-06; covers ACT-06)
+### TCS-043 (negative, BEH-06; covers ACT-06, TSK-W2-01)
 
 - Given: A test database whose encoding is not UTF8.
 - When: The service is started against it.
@@ -319,7 +321,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: A signed-in test operator and the test shop; offer O kept.
 - When: The same attempt_id is sent with each part changed in turn: shop (only its letter case), items (only a trailing space), price_or_discount, conditions, start_date, end_date, the stock statement, and with a part absent.
-- Then: Each is 422 with INVALID_REQUEST alone; the row is unchanged; no second row.
+- Then: Each is 422 with INVALID_REQUEST alone, a problem with no part member; the row is unchanged; no second row.
 
 ### TCS-050 (negative, BEH-07; covers ACT-07, ACT-11)
 
@@ -369,7 +371,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: It is used just before and just after 12 hours from issue.
 - Then: Before, the request is accepted; after, it is 401 UNAUTHORIZED and no row.
 
-### TCS-058 (negative, CTR-01; covers ACT-08, ACT-05, TSK-W2-02)
+### TCS-058 (negative, CTR-01; covers ACT-08, ACT-05, TSK-W2-02, TSK-W2-03)
 
 - Given: The service reached over a real server.
 - When: A broken body and an offer with every part missing are sent with a refused token, then the same bodies with a good token.
@@ -414,8 +416,8 @@ without it (SDC-08). "No row" means the store is unchanged.
 ### TCS-065 (negative, BEH-11; covers ACT-10, TSK-W2-02, TSK-W2-04)
 
 - Given: A signed-in test operator and the test shop; all log output captured at the most detailed level.
-- When: Distinctive values are sent through sign-in success and failure, a recorded offer, a repeat, every refusal, a malformed body, a store failure, an unclear commit and a forced unexpected fault.
-- Then: No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key.
+- When: Distinctive values are sent through sign-in success and failure, a recorded offer, every refusal and a malformed body.
+- Then: No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key, with one exception: the 200 sign-in reply carries the token in its token field. No log line holds that token and no other reply does.
 
 ### TCS-066 (negative, BEH-03; covers ACT-13, TSK-W1-02)
 
@@ -492,12 +494,12 @@ without it (SDC-08). "No row" means the store is unchanged.
 ### TCS-078 (negative, BEH-09; covers ACT-08, TSK-W1-03)
 
 - Given: The configured operator.
-- When: A broken body and an offer with every part missing are sent to recordOffer with a refused token, then with a good token.
-- Then: With the refused token each is 401 refused with UNAUTHORIZED; with the good token neither is answered 401.
+- When: A broken body and an offer with every part missing are sent to recordOffer with, in turn, a token signed with another key, an expired token and a validly signed token naming another operator, then with a good token.
+- Then: With each of the first three tokens each body is 401 refused with UNAUTHORIZED; with the good token neither is answered 401.
 
 ### TCS-079 (happy, BEH-09; covers ACT-08, TSK-W1-02)
 
-- Given: Operator username and password hash both absent, and separately both blank; every other setting valid.
+- Given: Operator username and password hash both absent, both blank, and one absent with the other blank; every other setting valid.
 - When: The service is started.
 - Then: It starts; one WARNING names both settings and holds no value.
 
@@ -513,29 +515,47 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: An unexpected fault carrying no submitted text in its message is logged with its traceback while distinctive values are held by the code that failed.
 - Then: No log line, including the traceback, holds any of those values.
 
+### TCS-082 (negative, BEH-11; covers ACT-10, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; all log output captured at the most detailed level.
+- When: Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a store failure before the commit, an unclear commit and an unexpected fault forced after the commit was sent.
+- Then: No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key.
+
+### TCS-083 (negative, CTR-01; covers ACT-02, ACT-08, ACT-11, TSK-W2-02)
+
+- Given: A signed-in test operator and the test shop.
+- When: These are sent: offer O with the confirmation false, and with it absent; offer O with a malformed attempt_id, with items null, and a broken JSON body; offer O with no token; and one attempt with another shop name, empty items and the confirmation false.
+- Then: The problem for AGREEMENT_NOT_CONFIRMED, INVALID_REQUEST and UNAUTHORIZED has no part member at all, neither null nor empty; in the last reply MISSING_PART carries part items and UNKNOWN_SHOP part shop while AGREEMENT_NOT_CONFIRMED beside them has no part member; no row.
+
+### TCS-084 (negative, CTR-01; covers ACT-08, TSK-W1-03)
+
+- Given: The configured operator.
+- When: Sign-in is sent with a wrong password, and with a body that cannot be read.
+- Then: Each is 401 whose UNAUTHORIZED problem has no part member at all, neither null nor empty.
+
 ## coverage
 
 | Id | Cases |
 |---|---|
 | ACT-01 | TCS-001, TCS-002, TCS-003, TCS-004, TCS-075 |
-| ACT-02 | TCS-005, TCS-006, TCS-007, TCS-008, TCS-009, TCS-010, TCS-011, TCS-022, TCS-025, TCS-072 |
+| ACT-02 | TCS-005, TCS-006, TCS-007, TCS-008, TCS-009, TCS-010, TCS-011, TCS-022, TCS-025, TCS-072, TCS-083 |
 | ACT-03 | TCS-015, TCS-016, TCS-025, TCS-042 |
 | ACT-04 | TCS-017, TCS-018, TCS-019, TCS-020, TCS-021, TCS-022 |
 | ACT-05 | TCS-012, TCS-013, TCS-014, TCS-026, TCS-027, TCS-028, TCS-029, TCS-030, TCS-031, TCS-058 |
 | ACT-06 | TCS-032, TCS-033, TCS-034, TCS-035, TCS-036, TCS-037, TCS-038, TCS-039, TCS-040, TCS-041, TCS-042, TCS-043, TCS-044, TCS-076 |
 | ACT-07 | TCS-037, TCS-047, TCS-048, TCS-049, TCS-050, TCS-051, TCS-052, TCS-059, TCS-073, TCS-076 |
-| ACT-08 | TCS-028, TCS-053, TCS-054, TCS-055, TCS-056, TCS-057, TCS-058, TCS-059, TCS-060, TCS-070, TCS-071, TCS-078, TCS-079, TCS-080 |
+| ACT-08 | TCS-028, TCS-053, TCS-054, TCS-055, TCS-056, TCS-057, TCS-058, TCS-059, TCS-060, TCS-070, TCS-071, TCS-078, TCS-079, TCS-080, TCS-083, TCS-084 |
 | ACT-09 | TCS-014, TCS-062, TCS-063 |
-| ACT-10 | TCS-064, TCS-065, TCS-081 |
-| ACT-11 | TCS-009, TCS-010, TCS-023, TCS-024, TCS-025, TCS-050 |
+| ACT-10 | TCS-064, TCS-065, TCS-081, TCS-082 |
+| ACT-11 | TCS-009, TCS-010, TCS-023, TCS-024, TCS-025, TCS-050, TCS-083 |
 | ACT-12 | TCS-030, TCS-044, TCS-045, TCS-046, TCS-077 |
 | ACT-13 | TCS-066, TCS-067, TCS-068, TCS-069, TCS-074 |
 | TSK-W1-01 | TCS-081 |
 | TSK-W1-02 | TCS-066, TCS-067, TCS-068, TCS-071, TCS-079, TCS-080 |
-| TSK-W1-03 | TCS-053, TCS-054, TCS-056, TCS-060, TCS-061, TCS-069, TCS-070, TCS-078 |
-| TSK-W2-01 | TCS-074, TCS-075, TCS-076, TCS-077 |
-| TSK-W2-02 | TCS-001, TCS-002, TCS-005, TCS-015, TCS-026, TCS-058, TCS-062, TCS-064, TCS-065, TCS-072 |
-| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-044, TCS-045, TCS-046, TCS-047, TCS-051, TCS-073 |
+| TSK-W1-03 | TCS-053, TCS-054, TCS-056, TCS-060, TCS-061, TCS-069, TCS-070, TCS-078, TCS-084 |
+| TSK-W2-01 | TCS-043, TCS-074, TCS-075, TCS-076, TCS-077 |
+| TSK-W2-02 | TCS-001, TCS-002, TCS-005, TCS-015, TCS-026, TCS-058, TCS-062, TCS-064, TCS-065, TCS-072, TCS-083 |
+| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-039, TCS-040, TCS-044, TCS-045, TCS-046, TCS-047, TCS-051, TCS-058, TCS-073, TCS-082 |
 | TSK-W2-04 | TCS-001, TCS-065 |
 
 Every `ACT-nn` and task has at least one case. These parts of task exit criteria are not observable at this repo's boundary
@@ -545,7 +565,8 @@ and have no case here; the task's own proof and `/review-change` have to show th
   ignored by git; loguru diagnose and backtrace settings (only their effect on logs is cased); import layers; strict pyright.
 - TSK-W2-01: the migration revision's content and downgrade (SDC-08 has a test read it); `make test` failing without
   `TEST_DATABASE_URL`; no agent applying a migration. The store cases run on a schema built from the ORM metadata, so they
-  do not prove the revision until a person applies it and runs them against that database.
+  do not prove the revision until a person applies it and runs them against that database. That the wave 1 tests still
+  pass with the new required setting and start-up check is shown by running them, not by a case of its own.
 - TSK-W2-04: what the README says. The live verify run is by a person on the trial service.
 
 Not this repo's to prove: the 10-second bound on the screen (REQ-04) and dropping a confirmation when a part changes
@@ -554,34 +575,44 @@ Not this repo's to prove: the 10-second bound on the screen (REQ-04) and droppin
 Stated as known limits by the spec, so no case claims them: a stall after the keep_by trigger and before the commit
 completes can keep an offer late (SDC-05); a clock reset between readings (ASM-18, ASM-28).
 
+Not decided by the spec, so no case claims them (open questions for the tech lead):
+
+- how long looking up a kept offer may take (behaviour step 3);
+- how long a commit that gives no answer is waited for before it counts as unclear (SDC-07). TCS-033 to TCS-040 start
+  from a commit whose outcome is already unclear, by a lost connection, and do not test a silent commit;
+- whether a 200 may be sent when the commit has succeeded and the service is then told to stop: BEH-05 says none is
+  sent when the service stops, SDC-07 says only 200 after a successful commit.
+
 ## manifest
 
 ```json
 {
   "spec": "docs/spec/INIT-MK47APP-002/spec.md",
-  "round": 1,
+  "round": 2,
   "read": [
     "docs/spec/INIT-MK47APP-002/spec.md",
     "docs/spec/INIT-MK47APP-002/manifest.yaml",
     "docs/spec/INIT-MK47APP-002/review.md",
+    "docs/spec/INIT-MK47APP-002/decisions.md",
     "docs/spec/INIT-MK47APP-002/test-cases.md",
     "docs/grounding/INIT-MK47APP-002/report.md",
     ".claude/skills/write-tests/SKILL.md",
-    "prayog-skills/references/next-step.md"
+    "prayog-skills/references/next-step.md",
+    "prayog-skills/references/sources.md"
   ],
   "sources": [
     {
       "artifact": "spec",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/spec.md",
-      "commit": "d8dfceccedeed272eb193da862a053ff59a40e20",
+      "commit": "2c35790b58b35aec5538caef5f1eb8fa5ba5f67d",
       "status": "unsigned"
     },
     {
       "artifact": "work-manifest",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/manifest.yaml",
-      "commit": "d8dfceccedeed272eb193da862a053ff59a40e20",
+      "commit": "2c35790b58b35aec5538caef5f1eb8fa5ba5f67d",
       "status": "unsigned"
     },
     {
@@ -611,17 +642,27 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
     {
       "source": "prd",
       "what": "the PRD and contract CTR-01 are outside this step's read scope and were not read",
-      "effect": "the cases rest on the spec's statement of them; reply fields, the token's presentation and message wording are not checked against the contract, except as the next callout says"
-    },
-    {
-      "source": "spec-review",
-      "what": "review finding 1 says the contract sends part end_date with END_BEFORE_START and END_DATE_PAST; the spec's behaviour section does not say so",
-      "effect": "TCS-017, TCS-020, TCS-021, TCS-022 and TCS-025 expect that part on the review's word; the spec should state it"
+      "effect": "the cases rest on the spec's statement of them; reply fields, the token's presentation and message wording are not checked against the contract, except as the other callouts say"
     },
     {
       "source": "spec-review",
       "what": "the owner's comment, to refuse dates not in the contract's format and test it, is read as covering start_date, end_date and keep_by",
       "effect": "TCS-012, TCS-072 and TCS-073 test it with the replies the spec already gives (MISSING_PART, or INVALID_REQUEST for keep_by and for a repeat)"
+    },
+    {
+      "source": "spec-review",
+      "what": "review finding 2 says the contract sends part only with MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST, and never as null; the spec says which problems carry a part and does not say the others carry none",
+      "effect": "TCS-049, TCS-083 and TCS-084 expect no part member on the review's word; the spec should state it"
+    },
+    {
+      "source": "spec",
+      "what": "no time limit is decided for looking up a kept offer, nor for how long a commit that gives no answer is waited for before it counts as unclear",
+      "effect": "no case tests either; both are open questions for the tech lead"
+    },
+    {
+      "source": "spec",
+      "what": "BEH-05 says no reply is sent when the service stops once a commit may have kept the offer, while SDC-07 says only 200 leaves after a successful commit",
+      "effect": "no case tests a stop after a successful commit; open question for the tech lead"
     },
     {
       "source": "author",
@@ -1069,7 +1110,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
     {
       "id": "TCS-039",
       "covers": [
-        "ACT-06"
+        "ACT-06",
+        "TSK-W2-03"
       ],
       "boundary": "BEH-06",
       "path": "negative",
@@ -1080,7 +1122,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
     {
       "id": "TCS-040",
       "covers": [
-        "ACT-06"
+        "ACT-06",
+        "TSK-W2-03"
       ],
       "boundary": "BEH-06",
       "path": "negative",
@@ -1114,7 +1157,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
     {
       "id": "TCS-043",
       "covers": [
-        "ACT-06"
+        "ACT-06",
+        "TSK-W2-01"
       ],
       "boundary": "BEH-06",
       "path": "negative",
@@ -1191,7 +1235,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "A signed-in test operator and the test shop; offer O kept",
       "when": "The same attempt_id is sent with each part changed in turn: shop (only its letter case), items (only a trailing space), price_or_discount, conditions, start_date, end_date, the stock statement, and with a part absent",
-      "then": "Each is 422 with INVALID_REQUEST alone; the row is unchanged; no second row"
+      "then": "Each is 422 with INVALID_REQUEST alone, a problem with no part member; the row is unchanged; no second row"
     },
     {
       "id": "TCS-050",
@@ -1291,7 +1335,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "covers": [
         "ACT-08",
         "ACT-05",
-        "TSK-W2-02"
+        "TSK-W2-02",
+        "TSK-W2-03"
       ],
       "boundary": "CTR-01",
       "path": "negative",
@@ -1379,8 +1424,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "boundary": "BEH-11",
       "path": "negative",
       "given": "A signed-in test operator and the test shop; all log output captured at the most detailed level",
-      "when": "Distinctive values are sent through sign-in success and failure, a recorded offer, a repeat, every refusal, a malformed body, a store failure, an unclear commit and a forced unexpected fault",
-      "then": "No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key"
+      "when": "Distinctive values are sent through sign-in success and failure, a recorded offer, every refusal and a malformed body",
+      "then": "No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key, with one exception: the 200 sign-in reply carries the token in its token field. No log line holds that token and no other reply does"
     },
     {
       "id": "TCS-066",
@@ -1536,8 +1581,8 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "boundary": "BEH-09",
       "path": "negative",
       "given": "The configured operator",
-      "when": "A broken body and an offer with every part missing are sent to recordOffer with a refused token, then with a good token",
-      "then": "With the refused token each is 401 refused with UNAUTHORIZED; with the good token neither is answered 401"
+      "when": "A broken body and an offer with every part missing are sent to recordOffer with, in turn, a token signed with another key, an expired token and a validly signed token naming another operator, then with a good token",
+      "then": "With each of the first three tokens each body is 401 refused with UNAUTHORIZED; with the good token neither is answered 401"
     },
     {
       "id": "TCS-079",
@@ -1547,7 +1592,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       ],
       "boundary": "BEH-09",
       "path": "happy",
-      "given": "Operator username and password hash both absent, and separately both blank; every other setting valid",
+      "given": "Operator username and password hash both absent, both blank, and one absent with the other blank; every other setting valid",
       "when": "The service is started",
       "then": "It starts; one WARNING names both settings and holds no value"
     },
@@ -1574,6 +1619,44 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "given": "The service's logging set up as at start; all log output captured at the most detailed level",
       "when": "An unexpected fault carrying no submitted text in its message is logged with its traceback while distinctive values are held by the code that failed",
       "then": "No log line, including the traceback, holds any of those values"
+    },
+    {
+      "id": "TCS-082",
+      "covers": [
+        "ACT-10",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-11",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; all log output captured at the most detailed level",
+      "when": "Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a store failure before the commit, an unclear commit and an unexpected fault forced after the commit was sent",
+      "then": "No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key"
+    },
+    {
+      "id": "TCS-083",
+      "covers": [
+        "ACT-02",
+        "ACT-08",
+        "ACT-11",
+        "TSK-W2-02"
+      ],
+      "boundary": "CTR-01",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop",
+      "when": "These are sent: offer O with the confirmation false, and with it absent; offer O with a malformed attempt_id, with items null, and a broken JSON body; offer O with no token; and one attempt with another shop name, empty items and the confirmation false",
+      "then": "The problem for AGREEMENT_NOT_CONFIRMED, INVALID_REQUEST and UNAUTHORIZED has no part member at all, neither null nor empty; in the last reply MISSING_PART carries part items and UNKNOWN_SHOP part shop while AGREEMENT_NOT_CONFIRMED beside them has no part member; no row"
+    },
+    {
+      "id": "TCS-084",
+      "covers": [
+        "ACT-08",
+        "TSK-W1-03"
+      ],
+      "boundary": "CTR-01",
+      "path": "negative",
+      "given": "The configured operator",
+      "when": "Sign-in is sent with a wrong password, and with a body that cannot be read",
+      "then": "Each is 401 whose UNAUTHORIZED problem has no part member at all, neither null nor empty"
     }
   ],
   "not_covered": [],
