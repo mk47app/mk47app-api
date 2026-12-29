@@ -33,7 +33,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: The operator signs in, then sends the complete offer O with keep_by taken from the server_time of the sign-in reply.
 - Then: Sign-in is 200 with token and server_time; recordOffer is 200 with outcome recorded, problems [] and server_time as RFC 3339 UTC with Z; the store holds exactly one row with each part as sent and the confirmation true.
 
-### TCS-002 (happy, BEH-01; covers ACT-01, TSK-W2-01)
+### TCS-002 (happy, BEH-01; covers ACT-01, TSK-W2-02)
 
 - Given: A signed-in test operator and the test shop.
 - When: A complete offer is sent whose parts hold non-English text and emoji, leading and trailing spaces, tabs and line breaks, a decomposed accent sequence, mixed case, and 1,000,000 characters in items.
@@ -96,7 +96,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 ### TCS-012 (negative, CTR-01; covers ACT-05)
 
 - Given: A signed-in test operator and the test shop.
-- When: Offer O is sent with attempt_id absent, null, a number, empty, without hyphens, in braces, one digit short or not hexadecimal; and with keep_by absent, null, a number, without an offset, a date only or not a date-time.
+- When: Offer O is sent with attempt_id absent, null, a number, empty, without hyphens, in braces, one digit short or not hexadecimal; and with keep_by absent, null, a number, without an offset, a date only or not a date-time; and with keep_by naming a time still ahead but not written as RFC 3339: without hyphens and colons, as a week date, or without seconds.
 - Then: Each is 422 with INVALID_REQUEST alone; no row.
 
 ### TCS-013 (happy, CTR-01; covers ACT-05)
@@ -127,7 +127,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: Shop time zone Asia/Kolkata; the service clock fixed at 2027-03-10T18:31:00Z, which is 2027-03-11 in the shop.
 - When: Offer O is sent with end_date 2027-03-10 and start_date 2027-03-01.
-- Then: 422 with END_DATE_PAST; no row (the date is judged in the shop's zone, not UTC).
+- Then: 422 with END_DATE_PAST with part end_date; no row (the date is judged in the shop's zone, not UTC).
 
 ### TCS-018 (happy, BEH-04; covers ACT-04)
 
@@ -145,19 +145,19 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: A signed-in test operator and the test shop.
 - When: Offer O is sent with start_date after end_date, both in the future.
-- Then: 422 with END_BEFORE_START only; no row.
+- Then: 422 with one problem, END_BEFORE_START with part end_date; no row.
 
 ### TCS-021 (negative, BEH-04; covers ACT-04)
 
 - Given: A signed-in test operator and the test shop.
 - When: Offer O is sent with end_date yesterday in the shop and start_date today.
-- Then: 422 listing both END_BEFORE_START and END_DATE_PAST; no row.
+- Then: 422 listing both END_BEFORE_START and END_DATE_PAST, each with part end_date; no row.
 
 ### TCS-022 (negative, BEH-04; covers ACT-04, ACT-02)
 
 - Given: A signed-in test operator and the test shop.
 - When: Offer O is sent with start_date not a real date and end_date yesterday in the shop.
-- Then: 422 listing MISSING_PART for start_date and END_DATE_PAST; no row.
+- Then: 422 listing MISSING_PART with part start_date and END_DATE_PAST with part end_date; no row.
 
 ### TCS-023 (negative, BEH-08; covers ACT-11)
 
@@ -175,7 +175,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: A signed-in test operator and the test shop.
 - When: One attempt has another shop name, empty items, an end date before the start date and in the past, and confirmation false.
-- Then: 422 listing together UNKNOWN_SHOP, MISSING_PART for items, END_BEFORE_START, END_DATE_PAST and AGREEMENT_NOT_CONFIRMED; no row.
+- Then: 422 listing together UNKNOWN_SHOP with part shop, MISSING_PART with part items, END_BEFORE_START and END_DATE_PAST each with part end_date, and AGREEMENT_NOT_CONFIRMED; no row.
 
 ### TCS-026 (negative, CTR-01; covers ACT-05, TSK-W2-02)
 
@@ -285,19 +285,19 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: The service is started against it.
 - Then: It refuses to start and records nothing.
 
-### TCS-044 (negative, BEH-06; covers ACT-06, ACT-12, TSK-W2-01)
+### TCS-044 (negative, BEH-06; covers ACT-06, ACT-12, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; a real PostgreSQL 16; a new attempt held after its write and before its commit is run.
 - When: The commit runs after keep_by has passed.
 - Then: 503 failed with problems []; no row.
 
-### TCS-045 (happy, BEH-06; covers ACT-12, TSK-W2-01)
+### TCS-045 (happy, BEH-06; covers ACT-12, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; the database clock set hours ahead of, and separately hours behind, the service clock.
 - When: A new attempt is sent in time by the service clock and committed within it.
 - Then: 200 recorded and one row.
 
-### TCS-046 (negative, BEH-06; covers ACT-12, TSK-W2-01)
+### TCS-046 (negative, BEH-06; covers ACT-12, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; the database clock set hours behind, and separately ahead of, the service clock.
 - When: A new attempt is held past its keep_by (service clock) and then committed.
@@ -343,7 +343,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: The configured operator.
 - When: The configured username and password are sent to sign-in, and the returned token is used on recordOffer.
-- Then: 200 with token and server_time; the record request is accepted; the token is signed RS256 with the configured key, names the configured username and expires 12 hours after issue.
+- Then: 200 with token and server_time; the record request is not answered 401; the token is signed RS256 with the configured key, names the configured username and expires 12 hours after issue.
 
 ### TCS-054 (negative, BEH-09; covers ACT-08, TSK-W1-03)
 
@@ -369,7 +369,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: It is used just before and just after 12 hours from issue.
 - Then: Before, the request is accepted; after, it is 401 UNAUTHORIZED and no row.
 
-### TCS-058 (negative, CTR-01; covers ACT-08, ACT-05, TSK-W1-03)
+### TCS-058 (negative, CTR-01; covers ACT-08, ACT-05, TSK-W2-02)
 
 - Given: The service reached over a real server.
 - When: A broken body and an offer with every part missing are sent with a refused token, then the same bodies with a good token.
@@ -381,7 +381,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: It is repeated with the same attempt_id and no token.
 - Then: 401; nothing says the offer is kept.
 
-### TCS-060 (negative, BEH-09; covers ACT-08, TSK-W1-02)
+### TCS-060 (negative, BEH-09; covers ACT-08, TSK-W1-03)
 
 - Given: Operator username and password hash both absent, and separately both blank; a token issued earlier with the same keys.
 - When: The service is started; sign-in is tried and recordOffer is sent with the earlier token.
@@ -393,7 +393,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: The configured values are sent.
 - Then: 500 with no contract body and no internal detail; no password or token in the reply or logs.
 
-### TCS-062 (happy, BEH-10; covers ACT-09, TSK-W2-01, TSK-W2-02)
+### TCS-062 (happy, BEH-10; covers ACT-09, TSK-W2-02)
 
 - Given: A signed-in test operator and the test shop; the service clock under test control.
 - When: Offer O is recorded.
@@ -411,7 +411,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: Its routes and generated API description are inspected, and reads and lists of offers and shops are tried with a good token and without.
 - Then: Only sign-in and recordOffer exist; the description has no default 422; no attempt returns an offer, a shop or who recorded it.
 
-### TCS-065 (negative, BEH-11; covers ACT-10, TSK-W1-01, TSK-W2-04)
+### TCS-065 (negative, BEH-11; covers ACT-10, TSK-W2-02, TSK-W2-04)
 
 - Given: A signed-in test operator and the test shop; all log output captured at the most detailed level.
 - When: Distinctive values are sent through sign-in success and failure, a recorded offer, a repeat, every refusal, a malformed body, a store failure, an unclear commit and a forced unexpected fault.
@@ -419,7 +419,7 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 ### TCS-066 (negative, BEH-03; covers ACT-13, TSK-W1-02)
 
-- Given: Valid test values except one of shop name, shop time zone or database URL: absent, blank, or (time zone) not an IANA name.
+- Given: Valid test values except one of shop name or shop time zone: absent, blank, or (time zone) not an IANA name.
 - When: The service is started.
 - Then: It refuses to start with an error that names that setting and not its value.
 
@@ -435,13 +435,13 @@ without it (SDC-08). "No row" means the store is unchanged.
 - When: The service is started.
 - Then: It refuses to start, naming the setting and never its value.
 
-### TCS-069 (negative, BEH-09; covers ACT-13, TSK-W1-02)
+### TCS-069 (negative, BEH-09; covers ACT-13, TSK-W1-03)
 
 - Given: A well-formed hash of a different password is configured.
 - When: The service is started and the intended password is used to sign in.
 - Then: It starts and sign-in is 401.
 
-### TCS-070 (happy, BEH-09; covers ACT-08, TSK-W1-02)
+### TCS-070 (happy, BEH-09; covers ACT-08, TSK-W1-03)
 
 - Given: A test password given on standard input to the repo's password hash script, run twice.
 - When: Each hash is configured and the operator signs in with the password.
@@ -451,31 +451,91 @@ without it (SDC-08). "No row" means the store is unchanged.
 
 - Given: The repo's password hash script.
 - When: It is run with a password as a command-line argument, with nothing that matches it on standard input.
-- Then: No hash that signs in with the argument is produced, and the argument is not printed.
+- Then: No hash that matches the argument is produced, and the argument is not printed.
+
+### TCS-072 (negative, BEH-02; covers ACT-02, TSK-W2-02)
+
+- Given: A signed-in test operator and the test shop; shop time zone Asia/Kolkata; the service clock fixed at 2027-03-01T06:00:00Z.
+- When: Offer O with start_date 2027-03-01 and end_date 2027-03-20 is sent with start_date, then end_date, replaced by 10 March 2027 written in each of these ways, each under a new attempt_id: 20270310, 2027-W10-3, 2027W103, 2027-069, 2027/03/10, 2027.03.10, 10/03/2027, March 10 2027, 27-03-10, +2027-03-10, 2027-3-10, 2027-03-10T00:00:00Z, 2027-03-10Z, 2027-03-10+05:30, 2027-03-10 followed by a space, 2027-03-10 followed by a line break, and 2027-03-10 with its digits in full-width and in Arabic-Indic characters.
+- Then: Each is 422 refused with exactly one problem, MISSING_PART with the date part that was replaced; no row; no such value is read as the date it looks like (the same day written 2027-03-10 is accepted in either part).
+
+### TCS-073 (negative, BEH-07; covers ACT-07, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; offer O kept.
+- When: The same attempt_id is sent with start_date, then end_date, naming the same day in the eight-digit form without hyphens and in the week-date form.
+- Then: Each is 422 with INVALID_REQUEST alone, never 200 recorded; the row is unchanged; no second row.
+
+### TCS-074 (negative, BEH-06; covers ACT-13, TSK-W2-01)
+
+- Given: Valid test values except the database URL: absent or blank.
+- When: The service is started.
+- Then: It refuses to start with an error that names that setting and not its value.
+
+### TCS-075 (happy, BEH-01; covers ACT-01, TSK-W2-01)
+
+- Given: A throwaway PostgreSQL 16 database holding the store's schema.
+- When: A complete row is written straight to the store with non-English text, emoji, leading and trailing spaces, line breaks and 1,000,000 characters in its text parts, and the store's definition is read.
+- Then: The row is kept with each value exactly as written; the columns, their types and not-null rules and the attempt_id primary key are as the spec's data section states; no text part has a length limit or an index.
+
+### TCS-076 (negative, BEH-06; covers ACT-06, ACT-07, TSK-W2-01)
+
+- Given: A throwaway PostgreSQL 16 database holding the store's schema and one row.
+- When: Rows are written straight to the store, one at a time: with each column null, with the confirmation false, with a stock statement other than the two contract values, and with the attempt_id of the kept row.
+- Then: The store refuses each; it still holds only the first row, unchanged.
+
+### TCS-077 (negative, BEH-06; covers ACT-12, TSK-W2-01)
+
+- Given: A throwaway PostgreSQL 16 database holding the store's schema; a write transaction whose time limit for keep_by, set on the database clock, has already passed, and another whose limit is ahead.
+- When: A complete row is inserted in each and each is committed.
+- Then: Both inserts are accepted before the commit; the commit past its limit fails with the trigger's own error and leaves no row; the commit within its limit keeps its row.
+
+### TCS-078 (negative, BEH-09; covers ACT-08, TSK-W1-03)
+
+- Given: The configured operator.
+- When: A broken body and an offer with every part missing are sent to recordOffer with a refused token, then with a good token.
+- Then: With the refused token each is 401 refused with UNAUTHORIZED; with the good token neither is answered 401.
+
+### TCS-079 (happy, BEH-09; covers ACT-08, TSK-W1-02)
+
+- Given: Operator username and password hash both absent, and separately both blank; every other setting valid.
+- When: The service is started.
+- Then: It starts; one WARNING names both settings and holds no value.
+
+### TCS-080 (happy, BEH-09; covers ACT-08, TSK-W1-02)
+
+- Given: A test password given on standard input to the repo's password hash script, run twice.
+- When: The service is started with each hash in turn and the operator username.
+- Then: The two hashes differ (salted), neither holds the password, and the service starts with each.
+
+### TCS-081 (negative, BEH-11; covers ACT-10, TSK-W1-01)
+
+- Given: The service's logging set up as at start; all log output captured at the most detailed level.
+- When: An unexpected fault carrying no submitted text in its message is logged with its traceback while distinctive values are held by the code that failed.
+- Then: No log line, including the traceback, holds any of those values.
 
 ## coverage
 
 | Id | Cases |
 |---|---|
-| ACT-01 | TCS-001, TCS-002, TCS-003, TCS-004 |
-| ACT-02 | TCS-005, TCS-006, TCS-007, TCS-008, TCS-009, TCS-010, TCS-011, TCS-022, TCS-025 |
+| ACT-01 | TCS-001, TCS-002, TCS-003, TCS-004, TCS-075 |
+| ACT-02 | TCS-005, TCS-006, TCS-007, TCS-008, TCS-009, TCS-010, TCS-011, TCS-022, TCS-025, TCS-072 |
 | ACT-03 | TCS-015, TCS-016, TCS-025, TCS-042 |
 | ACT-04 | TCS-017, TCS-018, TCS-019, TCS-020, TCS-021, TCS-022 |
 | ACT-05 | TCS-012, TCS-013, TCS-014, TCS-026, TCS-027, TCS-028, TCS-029, TCS-030, TCS-031, TCS-058 |
-| ACT-06 | TCS-032, TCS-033, TCS-034, TCS-035, TCS-036, TCS-037, TCS-038, TCS-039, TCS-040, TCS-041, TCS-042, TCS-043, TCS-044 |
-| ACT-07 | TCS-037, TCS-047, TCS-048, TCS-049, TCS-050, TCS-051, TCS-052, TCS-059 |
-| ACT-08 | TCS-028, TCS-053, TCS-054, TCS-055, TCS-056, TCS-057, TCS-058, TCS-059, TCS-060, TCS-070, TCS-071 |
+| ACT-06 | TCS-032, TCS-033, TCS-034, TCS-035, TCS-036, TCS-037, TCS-038, TCS-039, TCS-040, TCS-041, TCS-042, TCS-043, TCS-044, TCS-076 |
+| ACT-07 | TCS-037, TCS-047, TCS-048, TCS-049, TCS-050, TCS-051, TCS-052, TCS-059, TCS-073, TCS-076 |
+| ACT-08 | TCS-028, TCS-053, TCS-054, TCS-055, TCS-056, TCS-057, TCS-058, TCS-059, TCS-060, TCS-070, TCS-071, TCS-078, TCS-079, TCS-080 |
 | ACT-09 | TCS-014, TCS-062, TCS-063 |
-| ACT-10 | TCS-064, TCS-065 |
+| ACT-10 | TCS-064, TCS-065, TCS-081 |
 | ACT-11 | TCS-009, TCS-010, TCS-023, TCS-024, TCS-025, TCS-050 |
-| ACT-12 | TCS-030, TCS-044, TCS-045, TCS-046 |
-| ACT-13 | TCS-066, TCS-067, TCS-068, TCS-069 |
-| TSK-W1-01 | TCS-065 |
-| TSK-W1-02 | TCS-060, TCS-066, TCS-067, TCS-068, TCS-069, TCS-070, TCS-071 |
-| TSK-W1-03 | TCS-053, TCS-054, TCS-056, TCS-058, TCS-061 |
-| TSK-W2-01 | TCS-002, TCS-044, TCS-045, TCS-046, TCS-062 |
-| TSK-W2-02 | TCS-001, TCS-005, TCS-015, TCS-026, TCS-062, TCS-064 |
-| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-047, TCS-051 |
+| ACT-12 | TCS-030, TCS-044, TCS-045, TCS-046, TCS-077 |
+| ACT-13 | TCS-066, TCS-067, TCS-068, TCS-069, TCS-074 |
+| TSK-W1-01 | TCS-081 |
+| TSK-W1-02 | TCS-066, TCS-067, TCS-068, TCS-071, TCS-079, TCS-080 |
+| TSK-W1-03 | TCS-053, TCS-054, TCS-056, TCS-060, TCS-061, TCS-069, TCS-070, TCS-078 |
+| TSK-W2-01 | TCS-074, TCS-075, TCS-076, TCS-077 |
+| TSK-W2-02 | TCS-001, TCS-002, TCS-005, TCS-015, TCS-026, TCS-058, TCS-062, TCS-064, TCS-065, TCS-072 |
+| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-044, TCS-045, TCS-046, TCS-047, TCS-051, TCS-073 |
 | TSK-W2-04 | TCS-001, TCS-065 |
 
 Every `ACT-nn` and task has at least one case. These parts of task exit criteria are not observable at this repo's boundary
@@ -503,26 +563,25 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
   "read": [
     "docs/spec/INIT-MK47APP-002/spec.md",
     "docs/spec/INIT-MK47APP-002/manifest.yaml",
-    "docs/spec/INIT-MK47APP-002/questions.md",
+    "docs/spec/INIT-MK47APP-002/review.md",
+    "docs/spec/INIT-MK47APP-002/test-cases.md",
     "docs/grounding/INIT-MK47APP-002/report.md",
-    "docs/grounding/INIT-MK47APP-002/solution.md",
-    "prayog-skills/references/next-step.md",
-    "prayog-skills/references/sources.md",
-    "prayog-skills/references/manifest-core.md"
+    ".claude/skills/write-tests/SKILL.md",
+    "prayog-skills/references/next-step.md"
   ],
   "sources": [
     {
       "artifact": "spec",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/spec.md",
-      "commit": "dd6638b2cfa8d18c484776da57c534cf9cba0ff9",
+      "commit": "d8dfceccedeed272eb193da862a053ff59a40e20",
       "status": "unsigned"
     },
     {
       "artifact": "work-manifest",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/manifest.yaml",
-      "commit": "dd6638b2cfa8d18c484776da57c534cf9cba0ff9",
+      "commit": "d8dfceccedeed272eb193da862a053ff59a40e20",
       "status": "unsigned"
     },
     {
@@ -552,12 +611,22 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
     {
       "source": "prd",
       "what": "the PRD and contract CTR-01 are outside this step's read scope and were not read",
-      "effect": "the cases rest on the spec's statement of them; reply fields, the token's presentation and message wording are not checked against the contract"
+      "effect": "the cases rest on the spec's statement of them; reply fields, the token's presentation and message wording are not checked against the contract, except as the next callout says"
+    },
+    {
+      "source": "spec-review",
+      "what": "review finding 1 says the contract sends part end_date with END_BEFORE_START and END_DATE_PAST; the spec's behaviour section does not say so",
+      "effect": "TCS-017, TCS-020, TCS-021, TCS-022 and TCS-025 expect that part on the review's word; the spec should state it"
+    },
+    {
+      "source": "spec-review",
+      "what": "the owner's comment, to refuse dates not in the contract's format and test it, is read as covering start_date, end_date and keep_by",
+      "effect": "TCS-012, TCS-072 and TCS-073 test it with the replies the spec already gives (MISSING_PART, or INVALID_REQUEST for keep_by and for a repeat)"
     },
     {
       "source": "author",
-      "what": "this run had the bot team's rules file, the user's global instructions and memory index, and the launching session's task message in context; they are outside the read scope",
-      "effect": "no case rests on them"
+      "what": "this run had the bot team's rules file, the user's global instructions and memory index, the owner's words as copied to it and the launching session's task message in context; they are outside the read scope",
+      "effect": "no case rests on them beyond the owner's comment recorded in the spec"
     }
   ],
   "cases": [
@@ -578,7 +647,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-002",
       "covers": [
         "ACT-01",
-        "TSK-W2-01"
+        "TSK-W2-02"
       ],
       "boundary": "BEH-01",
       "path": "happy",
@@ -696,7 +765,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "boundary": "CTR-01",
       "path": "negative",
       "given": "A signed-in test operator and the test shop",
-      "when": "Offer O is sent with attempt_id absent, null, a number, empty, without hyphens, in braces, one digit short or not hexadecimal; and with keep_by absent, null, a number, without an offset, a date only or not a date-time",
+      "when": "Offer O is sent with attempt_id absent, null, a number, empty, without hyphens, in braces, one digit short or not hexadecimal; and with keep_by absent, null, a number, without an offset, a date only or not a date-time; and with keep_by naming a time still ahead but not written as RFC 3339: without hyphens and colons, as a week date, or without seconds",
       "then": "Each is 422 with INVALID_REQUEST alone; no row"
     },
     {
@@ -754,7 +823,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "Shop time zone Asia/Kolkata; the service clock fixed at 2027-03-10T18:31:00Z, which is 2027-03-11 in the shop",
       "when": "Offer O is sent with end_date 2027-03-10 and start_date 2027-03-01",
-      "then": "422 with END_DATE_PAST; no row (the date is judged in the shop's zone, not UTC)"
+      "then": "422 with END_DATE_PAST with part end_date; no row (the date is judged in the shop's zone, not UTC)"
     },
     {
       "id": "TCS-018",
@@ -787,7 +856,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "A signed-in test operator and the test shop",
       "when": "Offer O is sent with start_date after end_date, both in the future",
-      "then": "422 with END_BEFORE_START only; no row"
+      "then": "422 with one problem, END_BEFORE_START with part end_date; no row"
     },
     {
       "id": "TCS-021",
@@ -798,7 +867,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "A signed-in test operator and the test shop",
       "when": "Offer O is sent with end_date yesterday in the shop and start_date today",
-      "then": "422 listing both END_BEFORE_START and END_DATE_PAST; no row"
+      "then": "422 listing both END_BEFORE_START and END_DATE_PAST, each with part end_date; no row"
     },
     {
       "id": "TCS-022",
@@ -810,7 +879,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "A signed-in test operator and the test shop",
       "when": "Offer O is sent with start_date not a real date and end_date yesterday in the shop",
-      "then": "422 listing MISSING_PART for start_date and END_DATE_PAST; no row"
+      "then": "422 listing MISSING_PART with part start_date and END_DATE_PAST with part end_date; no row"
     },
     {
       "id": "TCS-023",
@@ -845,7 +914,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "A signed-in test operator and the test shop",
       "when": "One attempt has another shop name, empty items, an end date before the start date and in the past, and confirmation false",
-      "then": "422 listing together UNKNOWN_SHOP, MISSING_PART for items, END_BEFORE_START, END_DATE_PAST and AGREEMENT_NOT_CONFIRMED; no row"
+      "then": "422 listing together UNKNOWN_SHOP with part shop, MISSING_PART with part items, END_BEFORE_START and END_DATE_PAST each with part end_date, and AGREEMENT_NOT_CONFIRMED; no row"
     },
     {
       "id": "TCS-026",
@@ -1058,7 +1127,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "covers": [
         "ACT-06",
         "ACT-12",
-        "TSK-W2-01"
+        "TSK-W2-03"
       ],
       "boundary": "BEH-06",
       "path": "negative",
@@ -1070,7 +1139,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-045",
       "covers": [
         "ACT-12",
-        "TSK-W2-01"
+        "TSK-W2-03"
       ],
       "boundary": "BEH-06",
       "path": "happy",
@@ -1082,7 +1151,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-046",
       "covers": [
         "ACT-12",
-        "TSK-W2-01"
+        "TSK-W2-03"
       ],
       "boundary": "BEH-06",
       "path": "negative",
@@ -1169,7 +1238,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "happy",
       "given": "The configured operator",
       "when": "The configured username and password are sent to sign-in, and the returned token is used on recordOffer",
-      "then": "200 with token and server_time; the record request is accepted; the token is signed RS256 with the configured key, names the configured username and expires 12 hours after issue"
+      "then": "200 with token and server_time; the record request is not answered 401; the token is signed RS256 with the configured key, names the configured username and expires 12 hours after issue"
     },
     {
       "id": "TCS-054",
@@ -1222,7 +1291,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "covers": [
         "ACT-08",
         "ACT-05",
-        "TSK-W1-03"
+        "TSK-W2-02"
       ],
       "boundary": "CTR-01",
       "path": "negative",
@@ -1246,7 +1315,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-060",
       "covers": [
         "ACT-08",
-        "TSK-W1-02"
+        "TSK-W1-03"
       ],
       "boundary": "BEH-09",
       "path": "negative",
@@ -1269,7 +1338,6 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-062",
       "covers": [
         "ACT-09",
-        "TSK-W2-01",
         "TSK-W2-02"
       ],
       "boundary": "BEH-10",
@@ -1305,7 +1373,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-065",
       "covers": [
         "ACT-10",
-        "TSK-W1-01",
+        "TSK-W2-02",
         "TSK-W2-04"
       ],
       "boundary": "BEH-11",
@@ -1322,7 +1390,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       ],
       "boundary": "BEH-03",
       "path": "negative",
-      "given": "Valid test values except one of shop name, shop time zone or database URL: absent, blank, or (time zone) not an IANA name",
+      "given": "Valid test values except one of shop name or shop time zone: absent, blank, or (time zone) not an IANA name",
       "when": "The service is started",
       "then": "It refuses to start with an error that names that setting and not its value"
     },
@@ -1354,7 +1422,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-069",
       "covers": [
         "ACT-13",
-        "TSK-W1-02"
+        "TSK-W1-03"
       ],
       "boundary": "BEH-09",
       "path": "negative",
@@ -1366,7 +1434,7 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "id": "TCS-070",
       "covers": [
         "ACT-08",
-        "TSK-W1-02"
+        "TSK-W1-03"
       ],
       "boundary": "BEH-09",
       "path": "happy",
@@ -1384,7 +1452,128 @@ completes can keep an offer late (SDC-05); a clock reset between readings (ASM-1
       "path": "negative",
       "given": "The repo's password hash script",
       "when": "It is run with a password as a command-line argument, with nothing that matches it on standard input",
-      "then": "No hash that signs in with the argument is produced, and the argument is not printed"
+      "then": "No hash that matches the argument is produced, and the argument is not printed"
+    },
+    {
+      "id": "TCS-072",
+      "covers": [
+        "ACT-02",
+        "TSK-W2-02"
+      ],
+      "boundary": "BEH-02",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; shop time zone Asia/Kolkata; the service clock fixed at 2027-03-01T06:00:00Z",
+      "when": "Offer O with start_date 2027-03-01 and end_date 2027-03-20 is sent with start_date, then end_date, replaced by 10 March 2027 written in each of these ways, each under a new attempt_id: 20270310, 2027-W10-3, 2027W103, 2027-069, 2027/03/10, 2027.03.10, 10/03/2027, March 10 2027, 27-03-10, +2027-03-10, 2027-3-10, 2027-03-10T00:00:00Z, 2027-03-10Z, 2027-03-10+05:30, 2027-03-10 followed by a space, 2027-03-10 followed by a line break, and 2027-03-10 with its digits in full-width and in Arabic-Indic characters",
+      "then": "Each is 422 refused with exactly one problem, MISSING_PART with the date part that was replaced; no row; no such value is read as the date it looks like (the same day written 2027-03-10 is accepted in either part)"
+    },
+    {
+      "id": "TCS-073",
+      "covers": [
+        "ACT-07",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-07",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; offer O kept",
+      "when": "The same attempt_id is sent with start_date, then end_date, naming the same day in the eight-digit form without hyphens and in the week-date form",
+      "then": "Each is 422 with INVALID_REQUEST alone, never 200 recorded; the row is unchanged; no second row"
+    },
+    {
+      "id": "TCS-074",
+      "covers": [
+        "ACT-13",
+        "TSK-W2-01"
+      ],
+      "boundary": "BEH-06",
+      "path": "negative",
+      "given": "Valid test values except the database URL: absent or blank",
+      "when": "The service is started",
+      "then": "It refuses to start with an error that names that setting and not its value"
+    },
+    {
+      "id": "TCS-075",
+      "covers": [
+        "ACT-01",
+        "TSK-W2-01"
+      ],
+      "boundary": "BEH-01",
+      "path": "happy",
+      "given": "A throwaway PostgreSQL 16 database holding the store's schema",
+      "when": "A complete row is written straight to the store with non-English text, emoji, leading and trailing spaces, line breaks and 1,000,000 characters in its text parts, and the store's definition is read",
+      "then": "The row is kept with each value exactly as written; the columns, their types and not-null rules and the attempt_id primary key are as the spec's data section states; no text part has a length limit or an index"
+    },
+    {
+      "id": "TCS-076",
+      "covers": [
+        "ACT-06",
+        "ACT-07",
+        "TSK-W2-01"
+      ],
+      "boundary": "BEH-06",
+      "path": "negative",
+      "given": "A throwaway PostgreSQL 16 database holding the store's schema and one row",
+      "when": "Rows are written straight to the store, one at a time: with each column null, with the confirmation false, with a stock statement other than the two contract values, and with the attempt_id of the kept row",
+      "then": "The store refuses each; it still holds only the first row, unchanged"
+    },
+    {
+      "id": "TCS-077",
+      "covers": [
+        "ACT-12",
+        "TSK-W2-01"
+      ],
+      "boundary": "BEH-06",
+      "path": "negative",
+      "given": "A throwaway PostgreSQL 16 database holding the store's schema; a write transaction whose time limit for keep_by, set on the database clock, has already passed, and another whose limit is ahead",
+      "when": "A complete row is inserted in each and each is committed",
+      "then": "Both inserts are accepted before the commit; the commit past its limit fails with the trigger's own error and leaves no row; the commit within its limit keeps its row"
+    },
+    {
+      "id": "TCS-078",
+      "covers": [
+        "ACT-08",
+        "TSK-W1-03"
+      ],
+      "boundary": "BEH-09",
+      "path": "negative",
+      "given": "The configured operator",
+      "when": "A broken body and an offer with every part missing are sent to recordOffer with a refused token, then with a good token",
+      "then": "With the refused token each is 401 refused with UNAUTHORIZED; with the good token neither is answered 401"
+    },
+    {
+      "id": "TCS-079",
+      "covers": [
+        "ACT-08",
+        "TSK-W1-02"
+      ],
+      "boundary": "BEH-09",
+      "path": "happy",
+      "given": "Operator username and password hash both absent, and separately both blank; every other setting valid",
+      "when": "The service is started",
+      "then": "It starts; one WARNING names both settings and holds no value"
+    },
+    {
+      "id": "TCS-080",
+      "covers": [
+        "ACT-08",
+        "TSK-W1-02"
+      ],
+      "boundary": "BEH-09",
+      "path": "happy",
+      "given": "A test password given on standard input to the repo's password hash script, run twice",
+      "when": "The service is started with each hash in turn and the operator username",
+      "then": "The two hashes differ (salted), neither holds the password, and the service starts with each"
+    },
+    {
+      "id": "TCS-081",
+      "covers": [
+        "ACT-10",
+        "TSK-W1-01"
+      ],
+      "boundary": "BEH-11",
+      "path": "negative",
+      "given": "The service's logging set up as at start; all log output captured at the most detailed level",
+      "when": "An unexpected fault carrying no submitted text in its message is logged with its traceback while distinctive values are held by the code that failed",
+      "then": "No log line, including the traceback, holds any of those values"
     }
   ],
   "not_covered": [],
