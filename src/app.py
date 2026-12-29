@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
-from src.api.v1 import auth_routes
+from src.api.v1 import auth_routes, offer_routes
 from src.api.v1.error_handlers import register_error_handlers, remove_default_422
 from src.common.auth.auth_middleware import AuthMiddleware
 from src.configs.settings import AppSettings, ServiceSettings
@@ -54,5 +54,6 @@ def create_app() -> FastAPI:
     )
     register_error_handlers(app, clock)
     app.include_router(auth_routes.router)
+    app.include_router(offer_routes.router)
     remove_default_422(app)
     return app

@@ -514,7 +514,7 @@ def test_the_api_description_has_no_framework_422(configured: Configured) -> Non
     """Spec § interfaces: the framework's default 422 is not in the generated description."""
     schema = create_app().openapi()
 
-    assert set(schema["paths"]) == {LOGIN}
+    assert set(schema["paths"]) == {LOGIN, OFFERS}
     assert "422" not in schema["paths"][LOGIN]["post"]["responses"]
     assert not {"HTTPValidationError", "ValidationError"} & set(schema["components"]["schemas"])
 
