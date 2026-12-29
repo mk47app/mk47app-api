@@ -23,6 +23,9 @@ Offer O (the complete offer): `shop` the configured test shop name, `items` "2 k
 `stock_statements` [`while_stock_lasts`], `shop_agreement_confirmed` true, a new `attempt_id`, and `keep_by` ahead of the
 service's `server_time`. A case changes only what it names. All values are test values.
 
+A lookup or commit "held" or "delayed" means the test keeps the store from answering, with the connection open. Times marked
+"about" are measured with a tolerance of under 1 second.
+
 "Row" and "store" mean the `offers` table of the spec's data section, read directly by the test: no operation returns it.
 Store, trigger and concurrency cases run against a real PostgreSQL 16 named by `TEST_DATABASE_URL` and do not skip
 without it (SDC-08). "No row" means the store is unchanged.
@@ -236,8 +239,8 @@ problem the member is absent, never null.
 ### TCS-035 (negative, BEH-06; covers ACT-06)
 
 - Given: A signed-in test operator and the test shop; an unclear commit, and the store stays away, or answers the asking with a timeout or an error other than a uniqueness conflict, for longer than 10 seconds, then returns.
-- When: The caller keeps the connection open.
-- Then: No bytes reach the caller while unsettled; the asking repeats about 1 second apart with no fixed limit; after the store returns the reply is 200 or 503 as the row shows.
+- When: The caller keeps the connection open while keep_by passes.
+- Then: No bytes reach the caller while unsettled, also after 5 seconds and after keep_by (the limit on looking up a kept offer does not settle an unclear commit); the asking repeats about 1 second apart with no fixed limit; after the store returns the reply is 200 or 503 as the row shows.
 
 ### TCS-036 (negative, BEH-06; covers ACT-06)
 
@@ -518,7 +521,7 @@ problem the member is absent, never null.
 ### TCS-082 (negative, BEH-11; covers ACT-10, TSK-W2-03)
 
 - Given: A signed-in test operator and the test shop; all log output captured at the most detailed level.
-- When: Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a store failure before the commit, an unclear commit and an unexpected fault forced after the commit was sent.
+- When: Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a repeat holding U+0000, a lookup of a kept offer that runs out of time, a store failure before the commit, an unclear commit, a commit with no answer and an unexpected fault forced after the commit was sent.
 - Then: No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key.
 
 ### TCS-083 (negative, CTR-01; covers ACT-02, ACT-08, ACT-11, TSK-W2-02)
@@ -533,6 +536,60 @@ problem the member is absent, never null.
 - When: Sign-in is sent with a wrong password, and with a body that cannot be read.
 - Then: Each is 401 whose UNAUTHORIZED problem has no part member at all, neither null nor empty.
 
+### TCS-085 (negative, BEH-07; covers ACT-07, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; offer O kept.
+- When: The same attempt_id is sent with U+0000, and then with an unpaired surrogate, in each of shop, items, price_or_discount and conditions, each with keep_by ahead and again with keep_by past.
+- Then: Each is 422 refused with INVALID_REQUEST alone, never 200, 500 or 503, and not UNKNOWN_SHOP for the shop; the row is unchanged; no second row.
+
+### TCS-086 (negative, BEH-05; covers ACT-05, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held.
+- When: With keep_by 2 seconds ahead, and again 8 seconds ahead, these are sent: offer O unchanged under its kept attempt_id, the same attempt_id with items changed, and offer O under a new attempt_id.
+- Then: Each is 503 failed with problems [] and server_time, sent at about its own keep_by (about 2 seconds, and about 8 seconds, not at 5), while the lookup is still held; the kept row is unchanged and no row is added, also after the store is let go.
+
+### TCS-087 (negative, BEH-05; covers ACT-05, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held.
+- When: With keep_by already past, these are sent: offer O unchanged under its kept attempt_id, the same attempt_id with items changed, and an attempt with a new attempt_id and empty items.
+- Then: Each is 503 failed with problems [] (not 200 and not 422), sent at about 5 seconds of waiting and not before, while the lookup is still held; the kept row is unchanged and no row is added.
+
+### TCS-088 (happy, BEH-07; covers ACT-05, ACT-07, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held.
+- When: Offer O is sent unchanged with keep_by past and the store is let answer after about 4 seconds; and again with keep_by 20 seconds ahead and the store let answer after about 8 seconds.
+- Then: Each is 200 recorded once the store answers; one row, unchanged.
+
+### TCS-089 (negative, BEH-07; covers ACT-05, ACT-07, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; two sendings of one attempt with keep_by a few seconds ahead, ordered so that the second finds nothing kept, the first then keeps the offer, and the second meets the uniqueness conflict at its write.
+- When: The store's answer is held when the second sending looks up the kept offer after the conflict.
+- Then: The second is 503 failed with problems [] at about its keep_by, while the lookup is still held; the first is 200 recorded; exactly one row, the first one's.
+
+### TCS-090 (negative, BEH-06; covers ACT-06, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; a real PostgreSQL 16; the store keeps the offer at commit but its answer never reaches the service, the connection staying open and silent.
+- When: A new good attempt is sent with keep_by 60 seconds ahead.
+- Then: The store is not asked and no reply is sent before 5 seconds without an answer; the asking starts on a new connection at about 5 seconds, well before keep_by; the reply is 200 recorded; exactly one row.
+
+### TCS-091 (negative, BEH-06; covers ACT-06, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; a real PostgreSQL 16; the commit gets no answer, the connection stays open and the first transaction stays unfinished.
+- When: A new good attempt is sent with keep_by 60 seconds ahead, the caller stays connected, and after more than 10 seconds the first transaction is, in one run, committed and, in another, rolled back.
+- Then: No bytes reach the caller while the transaction is unfinished, also after 5 seconds; then the reply is 200 recorded with one row when committed, and 503 failed with problems [] with no row when rolled back.
+
+### TCS-092 (happy, BEH-06; covers ACT-06, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; a real PostgreSQL 16; the answer to the commit delayed by about 4 seconds.
+- When: A new good attempt is sent with keep_by 60 seconds ahead.
+- Then: 200 recorded once the answer arrives; the store is never asked on a new connection (no second insert); exactly one row.
+
+### TCS-093 (happy, BEH-05; covers ACT-06, TSK-W2-03)
+
+- Given: A signed-in test operator and the test shop; a real server process; the offer known to be kept and its reply not yet sent, reached once by a commit that succeeded and once by an unclear commit that the asking found kept.
+- When: The service is told to stop before it replies, the caller still connected.
+- Then: The caller receives 200 recorded with problems [] and server_time, complete; the connection is not dropped without a status; exactly one row; the service finishes stopping.
+
 ## coverage
 
 | Id | Cases |
@@ -541,9 +598,9 @@ problem the member is absent, never null.
 | ACT-02 | TCS-005, TCS-006, TCS-007, TCS-008, TCS-009, TCS-010, TCS-011, TCS-022, TCS-025, TCS-072, TCS-083 |
 | ACT-03 | TCS-015, TCS-016, TCS-025, TCS-042 |
 | ACT-04 | TCS-017, TCS-018, TCS-019, TCS-020, TCS-021, TCS-022 |
-| ACT-05 | TCS-012, TCS-013, TCS-014, TCS-026, TCS-027, TCS-028, TCS-029, TCS-030, TCS-031, TCS-058 |
-| ACT-06 | TCS-032, TCS-033, TCS-034, TCS-035, TCS-036, TCS-037, TCS-038, TCS-039, TCS-040, TCS-041, TCS-042, TCS-043, TCS-044, TCS-076 |
-| ACT-07 | TCS-037, TCS-047, TCS-048, TCS-049, TCS-050, TCS-051, TCS-052, TCS-059, TCS-073, TCS-076 |
+| ACT-05 | TCS-012, TCS-013, TCS-014, TCS-026, TCS-027, TCS-028, TCS-029, TCS-030, TCS-031, TCS-058, TCS-086, TCS-087, TCS-088, TCS-089 |
+| ACT-06 | TCS-032, TCS-033, TCS-034, TCS-035, TCS-036, TCS-037, TCS-038, TCS-039, TCS-040, TCS-041, TCS-042, TCS-043, TCS-044, TCS-076, TCS-090, TCS-091, TCS-092, TCS-093 |
+| ACT-07 | TCS-037, TCS-047, TCS-048, TCS-049, TCS-050, TCS-051, TCS-052, TCS-059, TCS-073, TCS-076, TCS-085, TCS-088, TCS-089 |
 | ACT-08 | TCS-028, TCS-053, TCS-054, TCS-055, TCS-056, TCS-057, TCS-058, TCS-059, TCS-060, TCS-070, TCS-071, TCS-078, TCS-079, TCS-080, TCS-083, TCS-084 |
 | ACT-09 | TCS-014, TCS-062, TCS-063 |
 | ACT-10 | TCS-064, TCS-065, TCS-081, TCS-082 |
@@ -555,7 +612,7 @@ problem the member is absent, never null.
 | TSK-W1-03 | TCS-053, TCS-054, TCS-056, TCS-060, TCS-061, TCS-069, TCS-070, TCS-078, TCS-084 |
 | TSK-W2-01 | TCS-043, TCS-074, TCS-075, TCS-076, TCS-077 |
 | TSK-W2-02 | TCS-001, TCS-002, TCS-005, TCS-015, TCS-026, TCS-058, TCS-062, TCS-064, TCS-065, TCS-072, TCS-083 |
-| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-039, TCS-040, TCS-044, TCS-045, TCS-046, TCS-047, TCS-051, TCS-058, TCS-073, TCS-082 |
+| TSK-W2-03 | TCS-032, TCS-033, TCS-038, TCS-039, TCS-040, TCS-044, TCS-045, TCS-046, TCS-047, TCS-051, TCS-058, TCS-073, TCS-082, TCS-085, TCS-086, TCS-087, TCS-088, TCS-089, TCS-090, TCS-091, TCS-092, TCS-093 |
 | TSK-W2-04 | TCS-001, TCS-065 |
 
 Every `ACT-nn` and task has at least one case. These parts of task exit criteria are not observable at this repo's boundary
@@ -575,25 +632,18 @@ Not this repo's to prove: the 10-second bound on the screen (REQ-04) and droppin
 Stated as known limits by the spec, so no case claims them: a stall after the keep_by trigger and before the commit
 completes can keep an offer late (SDC-05); a clock reset between readings (ASM-18, ASM-28).
 
-Not decided by the spec, so no case claims them (open questions for the tech lead):
-
-- how long looking up a kept offer may take (behaviour step 3);
-- how long a commit that gives no answer is waited for before it counts as unclear (SDC-07). TCS-033 to TCS-040 start
-  from a commit whose outcome is already unclear, by a lost connection, and do not test a silent commit;
-- whether a 200 may be sent when the commit has succeeded and the service is then told to stop: BEH-05 says none is
-  sent when the service stops, SDC-07 says only 200 after a successful commit.
-
 ## manifest
 
 ```json
 {
   "spec": "docs/spec/INIT-MK47APP-002/spec.md",
-  "round": 2,
+  "round": 3,
   "read": [
     "docs/spec/INIT-MK47APP-002/spec.md",
     "docs/spec/INIT-MK47APP-002/manifest.yaml",
     "docs/spec/INIT-MK47APP-002/review.md",
     "docs/spec/INIT-MK47APP-002/decisions.md",
+    "docs/spec/INIT-MK47APP-002/questions.md",
     "docs/spec/INIT-MK47APP-002/test-cases.md",
     "docs/grounding/INIT-MK47APP-002/report.md",
     ".claude/skills/write-tests/SKILL.md",
@@ -605,14 +655,14 @@ Not decided by the spec, so no case claims them (open questions for the tech lea
       "artifact": "spec",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/spec.md",
-      "commit": "2c35790b58b35aec5538caef5f1eb8fa5ba5f67d",
+      "commit": "05686a7f57b3355de905d2bb573556ac151106ac",
       "status": "unsigned"
     },
     {
       "artifact": "work-manifest",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/manifest.yaml",
-      "commit": "2c35790b58b35aec5538caef5f1eb8fa5ba5f67d",
+      "commit": "05686a7f57b3355de905d2bb573556ac151106ac",
       "status": "unsigned"
     },
     {
@@ -650,19 +700,9 @@ Not decided by the spec, so no case claims them (open questions for the tech lea
       "effect": "TCS-012, TCS-072 and TCS-073 test it with the replies the spec already gives (MISSING_PART, or INVALID_REQUEST for keep_by and for a repeat)"
     },
     {
-      "source": "spec-review",
-      "what": "review finding 2 says the contract sends part only with MISSING_PART, UNKNOWN_SHOP, END_BEFORE_START and END_DATE_PAST, and never as null; the spec says which problems carry a part and does not say the others carry none",
-      "effect": "TCS-049, TCS-083 and TCS-084 expect no part member on the review's word; the spec should state it"
-    },
-    {
       "source": "spec",
-      "what": "no time limit is decided for looking up a kept offer, nor for how long a commit that gives no answer is waited for before it counts as unclear",
-      "effect": "no case tests either; both are open questions for the tech lead"
-    },
-    {
-      "source": "spec",
-      "what": "BEH-05 says no reply is sent when the service stops once a commit may have kept the offer, while SDC-07 says only 200 leaves after a successful commit",
-      "effect": "no case tests a stop after a successful commit; open question for the tech lead"
+      "what": "the two 5-second waits are the spec's figures, accepted by the owner (questions Q8 and Q9); the spec says no paper states them",
+      "effect": "TCS-086 to TCS-092 test them; a change to either figure means revising those cases"
     },
     {
       "source": "author",
@@ -1069,8 +1109,8 @@ Not decided by the spec, so no case claims them (open questions for the tech lea
       "boundary": "BEH-06",
       "path": "negative",
       "given": "A signed-in test operator and the test shop; an unclear commit, and the store stays away, or answers the asking with a timeout or an error other than a uniqueness conflict, for longer than 10 seconds, then returns",
-      "when": "The caller keeps the connection open",
-      "then": "No bytes reach the caller while unsettled; the asking repeats about 1 second apart with no fixed limit; after the store returns the reply is 200 or 503 as the row shows"
+      "when": "The caller keeps the connection open while keep_by passes",
+      "then": "No bytes reach the caller while unsettled, also after 5 seconds and after keep_by (the limit on looking up a kept offer does not settle an unclear commit); the asking repeats about 1 second apart with no fixed limit; after the store returns the reply is 200 or 503 as the row shows"
     },
     {
       "id": "TCS-036",
@@ -1629,7 +1669,7 @@ Not decided by the spec, so no case claims them (open questions for the tech lea
       "boundary": "BEH-11",
       "path": "negative",
       "given": "A signed-in test operator and the test shop; all log output captured at the most detailed level",
-      "when": "Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a store failure before the commit, an unclear commit and an unexpected fault forced after the commit was sent",
+      "when": "Distinctive values are sent through a repeat with the same parts, a repeat with different parts, a repeat holding U+0000, a lookup of a kept offer that runs out of time, a store failure before the commit, an unclear commit, a commit with no answer and an unexpected fault forced after the commit was sent",
       "then": "No reply and no log line, including tracebacks, holds any submitted value, the recorded offer, the username, the password, its hash, a token or a key"
     },
     {
@@ -1657,6 +1697,116 @@ Not decided by the spec, so no case claims them (open questions for the tech lea
       "given": "The configured operator",
       "when": "Sign-in is sent with a wrong password, and with a body that cannot be read",
       "then": "Each is 401 whose UNAUTHORIZED problem has no part member at all, neither null nor empty"
+    },
+    {
+      "id": "TCS-085",
+      "covers": [
+        "ACT-07",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-07",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; offer O kept",
+      "when": "The same attempt_id is sent with U+0000, and then with an unpaired surrogate, in each of shop, items, price_or_discount and conditions, each with keep_by ahead and again with keep_by past",
+      "then": "Each is 422 refused with INVALID_REQUEST alone, never 200, 500 or 503, and not UNKNOWN_SHOP for the shop; the row is unchanged; no second row"
+    },
+    {
+      "id": "TCS-086",
+      "covers": [
+        "ACT-05",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-05",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held",
+      "when": "With keep_by 2 seconds ahead, and again 8 seconds ahead, these are sent: offer O unchanged under its kept attempt_id, the same attempt_id with items changed, and offer O under a new attempt_id",
+      "then": "Each is 503 failed with problems [] and server_time, sent at about its own keep_by (about 2 seconds, and about 8 seconds, not at 5), while the lookup is still held; the kept row is unchanged and no row is added, also after the store is let go"
+    },
+    {
+      "id": "TCS-087",
+      "covers": [
+        "ACT-05",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-05",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held",
+      "when": "With keep_by already past, these are sent: offer O unchanged under its kept attempt_id, the same attempt_id with items changed, and an attempt with a new attempt_id and empty items",
+      "then": "Each is 503 failed with problems [] (not 200 and not 422), sent at about 5 seconds of waiting and not before, while the lookup is still held; the kept row is unchanged and no row is added"
+    },
+    {
+      "id": "TCS-088",
+      "covers": [
+        "ACT-05",
+        "ACT-07",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-07",
+      "path": "happy",
+      "given": "A signed-in test operator and the test shop; offer O kept; the store's answer to the lookup of a kept offer held",
+      "when": "Offer O is sent unchanged with keep_by past and the store is let answer after about 4 seconds; and again with keep_by 20 seconds ahead and the store let answer after about 8 seconds",
+      "then": "Each is 200 recorded once the store answers; one row, unchanged"
+    },
+    {
+      "id": "TCS-089",
+      "covers": [
+        "ACT-05",
+        "ACT-07",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-07",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; two sendings of one attempt with keep_by a few seconds ahead, ordered so that the second finds nothing kept, the first then keeps the offer, and the second meets the uniqueness conflict at its write",
+      "when": "The store's answer is held when the second sending looks up the kept offer after the conflict",
+      "then": "The second is 503 failed with problems [] at about its keep_by, while the lookup is still held; the first is 200 recorded; exactly one row, the first one's"
+    },
+    {
+      "id": "TCS-090",
+      "covers": [
+        "ACT-06",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-06",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; a real PostgreSQL 16; the store keeps the offer at commit but its answer never reaches the service, the connection staying open and silent",
+      "when": "A new good attempt is sent with keep_by 60 seconds ahead",
+      "then": "The store is not asked and no reply is sent before 5 seconds without an answer; the asking starts on a new connection at about 5 seconds, well before keep_by; the reply is 200 recorded; exactly one row"
+    },
+    {
+      "id": "TCS-091",
+      "covers": [
+        "ACT-06",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-06",
+      "path": "negative",
+      "given": "A signed-in test operator and the test shop; a real PostgreSQL 16; the commit gets no answer, the connection stays open and the first transaction stays unfinished",
+      "when": "A new good attempt is sent with keep_by 60 seconds ahead, the caller stays connected, and after more than 10 seconds the first transaction is, in one run, committed and, in another, rolled back",
+      "then": "No bytes reach the caller while the transaction is unfinished, also after 5 seconds; then the reply is 200 recorded with one row when committed, and 503 failed with problems [] with no row when rolled back"
+    },
+    {
+      "id": "TCS-092",
+      "covers": [
+        "ACT-06",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-06",
+      "path": "happy",
+      "given": "A signed-in test operator and the test shop; a real PostgreSQL 16; the answer to the commit delayed by about 4 seconds",
+      "when": "A new good attempt is sent with keep_by 60 seconds ahead",
+      "then": "200 recorded once the answer arrives; the store is never asked on a new connection (no second insert); exactly one row"
+    },
+    {
+      "id": "TCS-093",
+      "covers": [
+        "ACT-06",
+        "TSK-W2-03"
+      ],
+      "boundary": "BEH-05",
+      "path": "happy",
+      "given": "A signed-in test operator and the test shop; a real server process; the offer known to be kept and its reply not yet sent, reached once by a commit that succeeded and once by an unclear commit that the asking found kept",
+      "when": "The service is told to stop before it replies, the caller still connected",
+      "then": "The caller receives 200 recorded with problems [] and server_time, complete; the connection is not dropped without a status; exactly one row; the service finishes stopping"
     }
   ],
   "not_covered": [],
