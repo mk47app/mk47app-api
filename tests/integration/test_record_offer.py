@@ -23,7 +23,7 @@ import pytest
 import uvicorn
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -42,6 +42,7 @@ USERNAME = "test-operator"
 SHOP = "Test Shop"
 ZONE = "Asia/Kolkata"
 JSON_TYPE = {"Content-Type": "application/json"}
+FRAMEWORK_PATHS = ("/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc")
 TEXT_PARTS = ("shop", "items", "price_or_discount", "conditions")
 ABSENT = object()
 
@@ -407,8 +408,14 @@ def test_tcs_064_only_sign_in_and_record_exist_and_nothing_is_given_back(tmp_pat
         record_offer = schema["paths"][OFFERS]["post"]
         assert record_offer["operationId"] == "recordOffer"
         assert "OutcomeReply" in json.dumps(record_offer["responses"]["422"])
-        direct = {route.path for route in app.routes if isinstance(route, APIRoute)}
-        assert direct <= {LOGIN, OFFERS}
+        # The routes served, a route left out of the description included. `app.routes` alone
+        # does not list the routes of an included router.
+        served = [
+            (route.path, sorted(route.methods or ()))
+            for route in iter_route_contexts(app.routes)
+            if route.path not in FRAMEWORK_PATHS
+        ]
+        assert sorted(served) == [(LOGIN, ["POST"]), (OFFERS, ["POST"])]
 
         attempt_id = offer["attempt_id"]
         paths = [
