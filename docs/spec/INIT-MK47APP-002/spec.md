@@ -21,8 +21,8 @@ contract CTR-01 (recording an offer), version 1. The repo holds no product code,
 Nothing is deployed, and no operation gives a recorded offer back.
 
 The seven questions of this spec (`questions.md`) were first answered by someone acting for the tech lead, and the
-owner has since confirmed those answers. The limits the owner accepted are stated where they apply. ASM-27 and ASM-28
-were not among them: they are accepted only by the one acting.
+owner has since confirmed those answers. The owner answered four more in person (Q8 to Q11): the two waits, the reply
+during a stop, and ASM-27 and ASM-28. The limits the owner accepted are stated where they apply.
 
 ## behaviour
 
@@ -32,7 +32,8 @@ answers it:
 1. The token. No token, or one that is refused or expired, is answered 401 (`UNAUTHORIZED`).
 2. The request rules. A broken rule is answered 422 with `INVALID_REQUEST` alone.
 3. A kept offer under the same `attempt_id`. Any different part: 422 with `INVALID_REQUEST` alone. Same parts and
-   confirmation true: 200 recorded, nothing written, also after `keep_by` or after the end date.
+   confirmation true: 200 recorded, nothing written, also after `keep_by` or after the end date. Looking up the kept
+   offer waits at most until `keep_by`, or 5 seconds if `keep_by` has passed; then the answer is 503 (SDC-07).
 4. The refusals. Every one that applies is returned together, as 422.
 5. `keep_by`. A new attempt past it is answered 503.
 6. A character the store cannot keep: 503.
@@ -52,10 +53,12 @@ answers it:
   `END_BEFORE_START`; a real end date before today in the shop's time zone is `END_DATE_PAST`. Each carries
   `part: end_date`. Both can be returned. An end date of today is accepted.
 - BEH-05 (REQ-04, an outcome for every attempt): every `recordOffer` reply, and the 401 of sign-in, carries
-  `outcome`, `problems` and `server_time`; a sign-in that succeeds carries `token` and `server_time`. Before a commit, the store work of a new attempt gets at most the time left to `keep_by`; when that
-  runs out the answer is 503. No reply is sent while an unclear commit cannot yet be settled (BEH-06), and, once a
-  commit may have kept the offer, none is sent if the caller is gone, the service stops or the handler fails or is
-  cancelled (SDC-07).
+  `outcome`, `problems` and `server_time`; a sign-in that succeeds carries `token` and `server_time`. Before a commit,
+  the store work of a new attempt gets at most the time left to `keep_by`, except that the lookup of step 3 gets 5
+  seconds when `keep_by` has passed; when the time runs out the answer is 503. No reply is sent while an unclear commit
+  cannot yet be settled (BEH-06). Once a commit may have kept the offer, none is sent if the caller is gone or the
+  handler fails or is cancelled, or if the service stops while the outcome is still unknown; an offer known to be kept
+  is answered 200 also during a stop (SDC-07).
   The 10-second bound on the screen is mk47app-console's to keep.
 - BEH-06 (REQ-05, all or nothing): the whole offer, confirmation, who and when are written in one transaction, or
   nothing is. A fault known to be before the commit is answered 503 at once. A commit refused by the `keep_by`
@@ -82,7 +85,9 @@ answers it:
 ### CTR-01 (recording an offer), version 1, provider
 
 The signed contract `contracts/INIT-MK47APP-002-CTR-01/v1/contract.md` and its `openapi.yaml` govern. Nothing here
-changes them. Bodies are JSON. `server_time` is the service's UTC time as RFC 3339 with `Z`.
+changes them. Bodies are JSON. `server_time` is the service's UTC time as RFC 3339 with `Z`. A problem carries `part`
+only for `MISSING_PART`, `UNKNOWN_SHOP`, `END_BEFORE_START` and `END_DATE_PAST`; on every other problem, among them
+`AGREEMENT_NOT_CONFIRMED`, `INVALID_REQUEST` and `UNAUTHORIZED`, the member is absent.
 
 | Operation | Success | Other replies |
 |---|---|---|
@@ -134,7 +139,7 @@ Owner: mk47app-api.
 - Lifetime: until real shops are to be used (PRD data flows). The product does not remove rows. No row is updated.
 - No shop table and no operator table. An offer counts as recorded for the known shop because its stated name matched
   it; the words are kept as stated. The shop settings and the operator username stay the same while test offers are
-  kept (ASM-27).
+  kept (ASM-27, accepted by the owner, Q11).
 - Settings, none with a default in code: `SHOP_NAME`, `SHOP_TIME_ZONE` (IANA name), `JWT_PRIVATE_KEY_PATH`,
   `JWT_PUBLIC_KEY_PATH`, the database URL, and `OPERATOR_USERNAME` with `OPERATOR_PASSWORD_HASH` (SDC-04, SDC-09).
 - Migration: the first revision is made with `./scripts/create_postgres_migration.sh` against an empty throwaway
@@ -192,7 +197,8 @@ and no deferred work follows it. In the write transaction the service reads the 
 first and its own clock second, and sets the limit, for that transaction only, to the database time plus the time
 left to `keep_by`; delay between the two readings only makes the limit earlier. If nothing is left, the answer is
 503 and nothing is written. `attempt_id` stays the unique key, and a repeat of a kept attempt is answered 200 even
-after its `keep_by`. It is assumed that neither clock is reset between the readings and the commit (ASM-28). No ADR.
+after its `keep_by`. It is assumed that neither clock is reset between the readings and the commit (ASM-28, accepted
+by the owner, Q11). No ADR.
 
 Known limit: a late keep is not impossible. A stall after the trigger has run and before the commit completes can
 keep an offer slightly after `keep_by`. It is not covered by the accepted clock risk (ASM-18) or the accepted
@@ -208,19 +214,26 @@ to the tech lead and the design is not switched silently. No ADR.
 
 ### SDC-07: unstated replies and an unclear commit (resolves GRI-06)
 
-interface, spec only, Q7.
+interface, spec only, Q7, with the waits and the reply during a stop from Q8, Q9 and Q10.
 
 - A record request with no token is 401. A new attempt both late and wrong is 422.
 - A sign-in that cannot complete (an unexpected fault) is answered 500 with no contract body and no internal detail,
   and no password or token is logged. Wrong, missing or unreadable values and an unset operator stay 401. The
   contract does not list the 500.
-- The commit's outcome is unclear when the commit was sent and neither success nor the trigger's own error came back.
+- Looking up whether an offer is already kept (behaviour step 3, also after a conflict at the write) waits at most
+  until `keep_by`, or 5 seconds if `keep_by` has passed. Then the answer is 503 with empty `problems`; nothing from
+  that sending is recorded. This limit does not settle an unclear commit (Q8).
+- The commit's outcome is unclear when the commit was sent and neither success nor the trigger's own error came back,
+  including when no answer at all has come after 5 seconds (Q9). No paper states either 5-second figure.
   The service then asks the store on a new connection: it inserts the same row and never commits it. A uniqueness
   conflict on `attempt_id` means a row is kept: its parts are compared, the same parts give 200, different parts give
   422 `INVALID_REQUEST`. A successful insert, which is rolled back, means nothing was kept: 503 with empty
   `problems`. A timeout or any other error settles nothing.
 - Asking is repeated, 1 second apart, with no fixed limit. It stops when the caller is gone or the service is
-  stopping, and then nothing is sent. The caller is gone when the connection's transport reports it is closing;
+  stopping, and then, the outcome being unknown, nothing is sent.
+- An offer known to be kept (the commit succeeded, or the asking found it) is answered 200 also when the service has
+  been told to stop before replying (Q10).
+- The caller is gone when the connection's transport reports it is closing;
   Starlette's `request.is_disconnected()` did not report it behind the token middleware.
 - Once a commit has been sent and has not been refused, no status may leave the record route that says nothing was
   recorded unless that has been established: after an unclear commit only 200, or 422 or 503 once settled; after a
@@ -262,9 +275,9 @@ sends no MSG-07. The owner confirmed this and accepted that limit (Q4).
 | ACT-02 | REQ-02 | Given each part absent, empty, only spaces, a date that is not real, no or both statements / when sent / then 422 `MISSING_PART` naming each, no row; a `null` or wrong type is `INVALID_REQUEST` alone | unit |
 | ACT-03 | REQ-11 | Given a configured shop / when another name is sent / then `UNKNOWN_SHOP`; the same name in other case and with end spaces is accepted | unit |
 | ACT-04 | REQ-03 | Given a shop time zone and a fixed clock around midnight there / when the end date is before the start, yesterday, or today / then `END_BEFORE_START`, `END_DATE_PAST`, accepted | unit |
-| ACT-05 | REQ-04 | Given malformed, invalid UTF-8, deeply nested, non-object and empty bodies, and a missing or wrong Content-Type, sent over HTTP / when the token is good / then 422 `INVALID_REQUEST` (401 on sign-in) in the contract's shape, never 500 or a framework reply, nothing echoed; a write held past `keep_by` before commit ends as 503 | integration |
-| ACT-06 | REQ-05 | Given a real PostgreSQL / when the commit is held past the limit, when the connection is lost around a commit that did and did not keep, when the store stays away, when the handler raises or is cancelled, before and after a successful commit, when the caller goes away, when the service stops, and when the database encoding is not UTF8 at start / then the service refuses to start; 503 and no row; 200 or 503 as settled; no bytes at all while unsettled; the asking insert leaves no row; U+0000 and a surrogate give 503 and no row | integration |
-| ACT-07 | REQ-06 | Given a kept attempt / when it is repeated after its `keep_by` and after its end date, and when two sendings arrive together / then 200 and one row; a different part is `INVALID_REQUEST` | integration |
+| ACT-05 | REQ-04 | Given malformed, invalid UTF-8, deeply nested, non-object and empty bodies, and a missing or wrong Content-Type, sent over HTTP / when the token is good / then 422 `INVALID_REQUEST` (401 on sign-in) in the contract's shape, never 500 or a framework reply, nothing echoed; a write held past `keep_by` before commit ends as 503; a lookup of a kept offer held past `keep_by`, or for 5 seconds when `keep_by` has passed, ends as 503 | integration |
+| ACT-06 | REQ-05 | Given a real PostgreSQL / when the commit is held past the limit, when the connection is lost around a commit that did and did not keep, when the store stays away, when the handler raises or is cancelled, before and after a successful commit, when a commit gives no answer, when the caller goes away, when the service stops before and after the offer is known to be kept, and when the database encoding is not UTF8 at start / then the service refuses to start; 503 and no row; 200 or 503 as settled; no bytes at all while unsettled; asking starts after 5 seconds without an answer to the commit; a kept offer is answered 200 during a stop; the asking insert leaves no row; U+0000 and a surrogate give 503 and no row | integration |
+| ACT-07 | REQ-06 | Given a kept attempt / when it is repeated after its `keep_by` and after its end date, and when two sendings arrive together / then 200 and one row; a different part, also one holding U+0000 or an unpaired surrogate, is `INVALID_REQUEST` | integration |
 | ACT-08 | REQ-08 | Given no token, a bad, expired or other-operator token, wrong sign-in values, and no operator set up (both absent, both blank, an earlier token), and a sign-in value with an unpaired surrogate / when asked / then 401 and no row; a refused token with a bad body is 401 and a good token with the same body is 422 | integration |
 | ACT-09 | REQ-09 | Given a recorded offer / then the row has the configured username and the time; refused and failed attempts leave no row | integration |
 | ACT-10 | REQ-10 | Given the running app / when its routes, replies and captured logs are inspected / then only the two operations exist, the generated description has no default 422, and no submitted value, password or token appears, except the `token` that the 200 sign-in reply carries | unit |
@@ -291,7 +304,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
 {
   "prd": "INIT-MK47APP-002",
   "grounding": "docs/grounding/INIT-MK47APP-002/report.md",
-  "round": 2,
+  "round": 3,
   "sources": [
     {"artifact": "grounding-report", "repo": "mk47app/mk47app-api", "path": "docs/grounding/INIT-MK47APP-002/report.md", "commit": "14ee87b353eeb330293e5cfb2cd14b59d849b445", "status": "unsigned"},
     {"artifact": "solution", "repo": "mk47app/mk47app-design", "path": "docs/solution/INIT-MK47APP-002.md", "commit": "650a00a72bcbde59b85066c8a7cf5f96b482742d", "status": "signed"},
@@ -303,16 +316,18 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     {"source": "spec-decisions", "what": "if the store is away past 10 seconds the console reports failure though the offer may be kept (SDC-07)", "effect": "a limit the owner accepted (question Q7)"},
     {"source": "prd", "what": "the PRD line on MSG-07 before an operator is set up is read as covering attempts that reach a running service (SDC-09)", "effect": "the owner confirmed it (question Q4): a service that refuses to start sends no MSG-07"},
     {"source": "spec-decisions", "what": "a complete offer holding U+0000 or an unpaired surrogate is never recorded (SDC-03)", "effect": "a limit the owner accepted (question Q2); settle before real shops (ASM-26)"},
-    {"source": "assumption", "ref": "ASM-27", "what": "that the shop settings and the operator username stay the same while test offers are kept was accepted by someone acting for the tech lead, not by the owner", "effect": "if false, a stored offer has to be tied to a shop and operator record"},
-    {"source": "assumption", "ref": "ASM-28", "what": "that neither clock is reset between the two readings and the commit was accepted by someone acting for the tech lead, not by the owner", "effect": "if false, the time limit has to be taken another way"},
+    {"source": "assumption", "ref": "ASM-27", "what": "the shop settings and the operator username are assumed to stay the same while test offers are kept; accepted by the owner (question Q11)", "effect": "if false, a stored offer has to be tied to a shop and operator record"},
+    {"source": "assumption", "ref": "ASM-28", "what": "neither clock is assumed to be reset between the two readings and the commit; accepted by the owner (question Q11)", "effect": "if false, the time limit has to be taken another way"},
     {"source": "assumption", "ref": "ASM-29", "what": "nobody has checked that mk47app-console sends Content-Type application/json and no field CTR-01 does not name; handed to the plan", "effect": "if false, a request from the console is refused as invalid, or a field it sends is silently ignored"},
     {"source": "spec-decisions", "what": "the migration revision is not applied by an agent (SDC-08)", "effect": "a person applies it, or gives permission, before the trial"},
     {"source": "spec-decisions", "what": "a part holding only tabs or line breaks is not a missing part: the contract's 'only spaces' is taken as written", "effect": "a limit the owner accepted (question Q6): such a part is kept as sent"},
     {"source": "author", "what": "the round 1 run checked ASM-22, ASM-23, ASM-24 and ASM-30 itself in throwaway local set-ups (PostgreSQL 16.16 in a container it started and removed; FastAPI 0.169.1, Starlette 1.11.2, Pydantic 2.14.4, Uvicorn 0.58.0 with h11), with the scripts not kept in the repo", "effect": "tests ACT-05, ACT-06 and ACT-08 repeat the checks in the repo"},
     {"source": "author", "what": "the round 1 run revised an uncommitted draft of the spec, work-manifest and ADR by an earlier writer, whose own run had read a file outside the read scope; it read its inputs itself, did not open that file, and took the integration branch from .github/prayog/policy.json and the source commits from prayog upstream", "effect": "the read list is that of the round 1 and round 2 runs, not of the earlier writer"},
-    {"source": "author", "what": "both runs had the bot team's rules file (CLAUDE.md above the repos), the user's global instructions and memory index, and the launching session's task message in context; they are outside the read scope and so are not in the read list", "effect": "no content of this paper rests on them beyond what the recorded answers say"},
-    {"source": "author", "what": "round 2 corrects the findings of the spec review and changes no decision; the last sentence of the review record below dates from before the revised test cases", "effect": "the owner's date comment is applied: BEH-02 refuses any date not written YYYY-MM-DD, and TCS-012, TCS-072 and TCS-073 test it"},
-    {"source": "review-spec", "what": "two things a builder needs are not decided: a time limit for looking up a kept offer (behaviour step 3), and how long a commit that gives no answer is waited for before it counts as unclear (SDC-07)", "effect": "open; neither was chosen in this revision"}
+    {"source": "author", "what": "the runs of all three rounds had the bot team's rules file (CLAUDE.md above the repos), the user's global instructions and memory index, and the launching session's task message in context; they are outside the read scope and so are not in the read list", "effect": "no content of this paper rests on them beyond what the recorded answers say"},
+    {"source": "author", "what": "round 2 corrected the findings of the first spec review; the last sentence of the review record below dates from before the revised test cases", "effect": "the owner's date comment is applied: BEH-02 refuses any date not written YYYY-MM-DD, and TCS-012, TCS-072 and TCS-073 test it"},
+    {"source": "spec-decisions", "what": "the lookup of a kept offer and a commit with no answer are each bounded by 5 seconds, as SDC-07 says; no paper states either figure", "effect": "the owner accepted them (questions Q8 and Q9) after being told so"},
+    {"source": "author", "what": "round 3 records the owner's answers Q8 to Q11 and applies the second spec review; the owner's reply, 'yes. accept all', to a table of four questions with a suggested answer each, reached this run in the launching session's task message and the owner's words copied to it", "effect": "the other options written in questions.md for Q8 to Q11 were not shown to the owner"},
+    {"source": "author", "what": "test-cases.md is not changed by this step and does not yet test the two waits, the 200 during a stop or a kept attempt_id sent with U+0000 or an unpaired surrogate", "effect": "/write-tests revises it next"}
   ],
   "read": [
     "docs/grounding/INIT-MK47APP-002/report.md",
@@ -353,6 +368,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     "prayog-skills/references/manifest-core.md",
     "prayog-skills/references/ids.md",
     "prayog-skills/delivery-contract.yaml",
+    "prayog-skills/delivery-contract.lock.json",
     "prayog-skills/references/escalation.md",
     "docs/spec/INIT-MK47APP-002/review.md",
     "docs/spec/INIT-MK47APP-002/decisions.md",
@@ -397,7 +413,7 @@ trial; the shop's name and time zone, the operator's values and the key files fo
     {"id": "SDC-04", "kind": "data-model", "disposition": "spec-only", "refs": ["CTR-01", "REQ-03", "REQ-08", "REQ-11"], "resolves": ["GRI-04"], "decision": "Shop name, time zone, operator username and salted scrypt password hash are settings with no default; missing, blank or unusable is refused at start except as SDC-09 says; no shop or operator table", "rationale": "answer to Q3: nothing to seed and no readable password", "q": "Q3"},
     {"id": "SDC-05", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-05", "REQ-06"], "resolves": ["GRI-03"], "decision": "An initially deferred constraint trigger rolls the commit back when clock_timestamp() is past a limit set on the database clock from the time left to keep_by; answered 503", "rationale": "answer to Q5: the check is part of the commit", "q": "Q5"},
     {"id": "SDC-06", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-02", "REQ-07", "REQ-10"], "resolves": ["GRI-05"], "decision": "Token checked in middleware before the body is judged; one strict declared Pydantic model per body; framework errors replaced by the contract's replies", "rationale": "answer to Q6: the contract's order and the repo's rules", "q": "Q6"},
-    {"id": "SDC-07", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-05", "REQ-08"], "resolves": ["GRI-06"], "decision": "Sign-in fault is 500 with no contract body; after an unclear commit nothing is sent until a never-committed second insert settles whether the offer is kept; once a commit may have kept the offer, no status saying otherwise is sent, and the connection is aborted without a status when the caller is gone, the service stops or the handler fails", "rationale": "answer to Q7: every reply sent stays true to the contract", "q": "Q7"},
+    {"id": "SDC-07", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-05", "REQ-08"], "resolves": ["GRI-06"], "decision": "Sign-in fault is 500 with no contract body; after an unclear commit nothing is sent until a never-committed second insert settles whether the offer is kept; a lookup of a kept offer waits until keep_by, or 5 seconds if it has passed, then 503; a commit with no answer after 5 seconds is unclear; an offer known to be kept is answered 200 also during a stop; once a commit may have kept the offer, no status saying otherwise is sent, and the connection is aborted without a status when the caller is gone, the handler fails, or the service stops while the outcome is unknown", "rationale": "answers to Q7, Q8, Q9 and Q10: every reply sent stays true to the contract", "q": "Q7"},
     {"id": "SDC-08", "kind": "test-policy", "disposition": "spec-only", "refs": ["REQ-05", "REQ-06"], "resolves": ["GRI-01"], "decision": "Store tests run on a real throwaway PostgreSQL with schema built from ORM metadata, failing without it; no agent applies a migration", "rationale": "stays within the repo's migration rule"},
     {"id": "SDC-09", "kind": "interface", "disposition": "spec-only", "refs": ["CTR-01", "REQ-08"], "resolves": ["GRI-04"], "decision": "The operator is not set up only when username and hash are both absent or blank: the service starts, answers 401 and warns; one value alone or an unreadable hash is refused at start", "rationale": "answer to Q4: meets the PRD's refusal while a half-done set-up fails fast", "q": "Q4"}
   ],

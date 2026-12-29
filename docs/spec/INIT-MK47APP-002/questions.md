@@ -180,3 +180,98 @@ on-behalf-of: kmanoj845
 - round: 1
 - applies-to: 1
 - targets: SLD-02
+
+## Q8 — How long the lookup of a kept offer may take · round 3, 1 of 4
+
+- question: For spec decision SDC-07 (replies in cases contract CTR-01, recording an offer, does not state), how long does mk47app-api wait when the database is slow while it looks up whether an offer is already saved?
+- scenario: The test operator asks to record an offer and the database is slow at the lookup, which comes before anything is written. No paper gives this wait, and the spec review found that a builder would have to invent it. keep_by is the offer's time limit. The 5 seconds is not taken from any paper, and the owner was told so (said with the table). Context in this spec: requirement REQ-04 (an outcome for every attempt), behaviour step 3 of docs/spec/INIT-MK47APP-002/spec.md. The owner was shown, in one table of four questions, only this: "The database is slow when the API looks up whether an offer is already saved. How long does it wait?" with the suggested answer "Until the offer's time limit, or 5 seconds if that has passed. Then reply 'failed'", and replied "yes. accept all". Nothing else written in this record was shown to them.
+- example: mk47app-api waits for the lookup until keep_by, or for 5 seconds if keep_by has passed, and then answers 503 with outcome failed.
+- recommendation: A — It bounds the wait and keeps a late repeat answerable. A 503 is true here, because nothing from this sending has been written.
+- rests-on: a reply other than 200 means nothing from that sending was recorded [observed: contracts/INIT-MK47APP-002-CTR-01/v1/contract.md]; a repeat of a kept attempt is answered 200 also after its keep_by [observed: contracts/INIT-MK47APP-002-CTR-01/v1/contract.md]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | wait until keep_by, or 5 seconds if keep_by has passed, then answer 503 failed | every lookup ends, and a repeat that arrives after its keep_by still has time to be answered 200 | 5 seconds is a figure no paper states |
+| **B** | no limit: wait until the database answers | no figure to choose | the request can stay open with no end while the database is slow |
+
+- raiser: tech-lead
+- blocks: true
+- kind: interface
+- answer: "yes. accept all", replying to the suggested answer: "Until the offer's time limit, or 5 seconds if that has passed. Then reply 'failed'"
+- answered-by: owner
+- round: 3
+- applies-to: 1
+- targets: SDC-07
+
+## Q9 — When the check starts after a silent save · round 3, 2 of 4
+
+- question: For spec decision SDC-07 (an unclear commit), when a save gets no answer from the database, when does mk47app-api start checking what happened?
+- scenario: The service has asked the database to commit the offer and neither success nor an error comes back, so it cannot yet tell whether the offer is saved. No paper gives this wait. The 5 seconds is not taken from any paper, and the owner was told so (said with the table). Context in this spec: requirement REQ-05 (all or nothing), SDC-07 of docs/spec/INIT-MK47APP-002/spec.md. The owner was shown, in one table of four questions, only this: "A save gets no answer from the database. When does the API start checking what happened?" with the suggested answer "After 5 seconds", and replied "yes. accept all". Nothing else written in this record was shown to them.
+- example: A commit with no answer after 5 seconds counts as unclear, and mk47app-api starts asking the store whether the offer is kept.
+- recommendation: A — It gives the check a definite start. The check waits for the unfinished save, so starting it early cannot produce a false reply.
+- rests-on: after an unclear commit nothing is sent until the store has said whether the offer is there [observed: Q7]; a second insert of the same attempt_id waits for the unfinished one [observed: docs/spec/INIT-MK47APP-002/manifest.yaml, ASM-24]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | after 5 seconds with no answer | a silent save is checked while the request is still open | 5 seconds is a figure no paper states, and a save slower than that is checked although it may still finish |
+| **B** | only when the connection to the database is reported lost | no figure to choose | a connection that stays open and silent is never checked |
+
+- raiser: tech-lead
+- blocks: true
+- kind: interface
+- answer: "yes. accept all", replying to the suggested answer: "After 5 seconds"
+- answered-by: owner
+- round: 3
+- applies-to: 1
+- targets: SDC-07
+
+## Q10 — Saved, then told to stop · round 3, 3 of 4
+
+- question: For spec decision SDC-07 (replies and an unclear commit), when the offer is saved and the service is told to stop before replying, does mk47app-api send recorded?
+- scenario: The commit has succeeded and the service is then told to stop. Behaviour BEH-05 of the spec says no reply is sent when the service stops, while SDC-07 says only 200 may leave after a successful commit, so the two read differently. Contract CTR-01 allows either. Context in this spec: requirement REQ-04 (an outcome for every attempt), BEH-05 and SDC-07 of docs/spec/INIT-MK47APP-002/spec.md. The owner was shown, in one table of four questions, only this: "The offer is saved, and the service is told to stop before replying. Send 'recorded'?" with the suggested answer "Yes", and replied "yes. accept all". Nothing else written in this record was shown to them.
+- example: When the offer is saved and the service is told to stop before replying, mk47app-api still sends 200 recorded.
+- recommendation: A — The service knows the offer is saved, so the reply is true and tells the operator so.
+- rests-on: a reply of 200 means the offer is recorded, and no reply does not say [observed: contracts/INIT-MK47APP-002-CTR-01/v1/contract.md]
+- options:
+
+| option | text | pros | cons |
+|---|---|---|---|
+| **A** | yes: send 200 recorded | the operator learns that the offer was saved | the service sends a reply while it is stopping |
+| **B** | no: close the connection with no reply | nothing is sent during a stop | the operator is not told of an offer that was saved |
+
+- raiser: tech-lead
+- blocks: true
+- kind: interface
+- answer: "yes. accept all", replying to the suggested answer: "Yes"
+- answered-by: owner
+- round: 3
+- applies-to: 1
+- targets: SDC-07
+
+## Q11 — Unchanged settings and clocks · round 3, 4 of 4
+
+- question: Do you accept assumption ASM-27 (the shop settings and operator name don't change while offers are stored) and assumption ASM-28 (neither clock is reset mid-save)?
+- scenario: Both were accepted only by someone acting for the tech lead. Neither can be checked before real use, so each is an assumption to be settled again before release. Context in this spec: requirement REQ-09 (who and when are kept) and spec decision SDC-05 of docs/spec/INIT-MK47APP-002/spec.md. The owner was shown, in one table of four questions, only this: "Do you accept that the shop settings and operator name don't change while offers are stored, and that neither clock is reset mid-save?" with the suggested answer "Yes", and replied "yes. accept all". Nothing else written in this record was shown to them.
+- example: The owner accepts that the shop settings and the operator username stay the same while test offers are kept, and that neither clock is reset between the two readings and the commit.
+- recommendation: A — Both rest only on how the trial is run. Each has a sign that would show it false, and each is settled again before real shops.
+- rests-on: both are bets accepted by someone acting for the tech lead and not by the owner [observed: docs/spec/INIT-MK47APP-002/manifest.yaml]
+- options:
+
+| option | text | pros | cons | closes |
+|---|---|---|---|---|
+| **A** | accept both as risks until release | the spec gate has no assumption left that the owner has not accepted | a stored offer is not tied to a shop record, and a clock reset could keep a late offer | accepted-risk |
+| **B** | accept ASM-27 only | the clock risk is looked at again | the way the time limit is taken has to be decided before the build | open |
+| **C** | accept ASM-28 only | the settings risk is looked at again | how a stored offer names its shop and operator has to be decided before the build | open |
+
+- raiser: tech-lead
+- blocks: true
+- kind: assumption
+- answer: "yes. accept all", replying to the suggested answer: "Yes"
+- answered-by: owner
+- round: 3
+- applies-to: 1
+- targets: ASM-27, ASM-28
+- evidence: ASM-27=assumed, ASM-28=assumed
+- item-closes: ASM-27=accepted-risk, ASM-28=accepted-risk

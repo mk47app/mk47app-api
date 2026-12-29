@@ -503,7 +503,8 @@
             ],
             "spec-sections": [
               "data",
-              "decisions"
+              "decisions",
+              "acceptance-tests"
             ],
             "adrs": [],
             "code-paths": [
@@ -622,7 +623,8 @@
               "contracts/INIT-MK47APP-002-CTR-01/v1/contract.md",
               "contracts/INIT-MK47APP-002-CTR-01/v1/openapi.yaml",
               "src/configs/settings.py",
-              "src/utils/clock.py"
+              "src/utils/clock.py",
+              "tests/_helpers/database.py"
             ]
           },
           "depends_on": [
@@ -710,7 +712,10 @@
               "src/app.py",
               "src/utils/clock.py",
               "src/infra_services/postgres_service.py",
-              "tests/unit/test_auth.py"
+              "tests/unit/test_auth.py",
+              "tests/_helpers/database.py",
+              "src/models/offer_models.py",
+              "src/database/postgres/schema/offer_schema.py"
             ]
           },
           "depends_on": [
@@ -720,7 +725,10 @@
             "criteria": [
               "ACT-05, ACT-06, ACT-07, ACT-08 and ACT-12 pass, the no-reply cases over a real Uvicorn server",
               "no status other than a settled one leaves the record route after an unclear commit",
-              "the caller going away is seen through the transport, and a failure after a successful commit sends no status"
+              "the caller going away is seen through the transport, and a failure after a successful commit sends no status",
+              "a lookup of a kept offer ends as 503 after keep_by, or after 5 seconds when keep_by has passed",
+              "a commit with no answer after 5 seconds is treated as unclear and the store is asked",
+              "an offer known to be kept is answered 200 when the service is told to stop before replying"
             ],
             "proof": {
               "kind": "integration",
@@ -943,7 +951,7 @@
         "stage": "release"
       },
       "status": "accepted-risk",
-      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "status_note": "Accepted by the owner (spec question Q11); to be settled again before real shops or staff use the product",
       "if_false": "a stored offer is tied to a shop and operator record",
       "shown_false_by": "a stored row differs from the configured username or shop name"
     },
@@ -958,7 +966,7 @@
         "stage": "release"
       },
       "status": "accepted-risk",
-      "status_note": "Accepted by someone acting for the tech lead, not by the owner; to be settled again before real shops or staff use the product",
+      "status_note": "Accepted by the owner (spec question Q11); to be settled again before real shops or staff use the product",
       "if_false": "the limit is taken another way",
       "shown_false_by": "an offer is kept after its keep_by, or an attempt in time is refused as late"
     },
