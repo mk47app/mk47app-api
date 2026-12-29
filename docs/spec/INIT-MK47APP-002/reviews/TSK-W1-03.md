@@ -15,23 +15,23 @@ model: claude-opus-5-6
 
 # Review of TSK-W1-03
 
-Pull request #20, head `63705ef454af0d8417d2947a22eca330cd7f2099`. Outcome: findings.
+Pull request #20, head `1d4348ae3bdd93a3e2585a9c4e3ceef8ce9126e3`. Outcome: pass.
 
 ## findings
 
-- `TCS-061` blocking: tests/unit/test_auth.py:334-361: the token half of "no password or token in the reply or logs" cannot fail. Both forced faults (verify_password, issue_token) happen before a token exists, so the "eyJ" check at line 361 has nothing to find. With a line added to a scratch copy of AuthService.sign_in that logs the token once it is issued, both TCS-061 tests and every other TCS test in the file still pass. Fix: add a third fault that happens after the token is issued, for example Clock.server_time raising inside sign_in, with the same assertions. In a scratch copy that test passes on the unchanged code and fails when the token is logged.
-- `REQ-08` advisory: src/common/auth/auth_middleware.py:58-63: the token is issued with the service's Clock but jwt.decode checks exp and iat against the system time. With Clock set 60 days ahead, sign-in is 200 and its new token is answered 401, so cases that put the service clock under test control (TCS-057 is one) cannot rely on Clock for the token check. Production is not affected, because Clock is the system time there. Fix: check exp and iat against the middleware's Clock, or say in the record how those later cases are to set the time.
+None.
 
 ## checks
 
 Checked at this head:
 
-- `tests/unit/test_auth.py`: 62 passed. The other suites pass too, 128 tests in all; four of them need a git repository and were run after `git init` in the scratch copy. Black (check only), Ruff, pyright and import-linter are clean. No test is skipped.
-- The earlier round's findings are fixed. With the password logged in a scratch copy, the new TCS-061 test fails (2 failed) where the old one passed (2 passed), as the record says. The two unused validation schemas are gone from the generated description.
-- Each of the nine covering cases has a test named with its id. In scratch copies the tests fail when the operator check, the expiry check or the algorithm limit is removed, or when the lifetime is not 12 hours. "No row" in TCS-056 and TCS-060 is not observed, because there is no offer route or store yet; the record says so.
-- Access control and input handling: other paths near sign-in, odd claim types and odd sign-in bodies were tried, and none got past the token check or caused a 500. No token leak was found in the code: the blocking finding is a gap in the test.
+- `tests/unit/test_auth.py`: 64 passed. Whole suite: 130 passed. Black (check only), Ruff on `src` and `tests`, pyright and import-linter are clean. No test is skipped.
+- The second round's findings are fixed. With the issued token logged in a scratch copy of `AuthService.sign_in`, the new third case of TCS-061 fails; with the password logged, all three fail. With the token times judged by the system time again, the new clock test fails.
+- Each of the nine covering cases has a test named with its id that asserts what can be observed now. In scratch copies, tests fail when the signature, expiry, issue-time, required-expiry or operator check is removed, when the lifetime is 13 hours, when sign-in ignores the username or the password, when `part` is sent as null, and when `/docs` is made public.
+- Not observed: "no row" in TCS-056 and TCS-060, and any reply to a good token other than "not 401" (it is 404 now), because there is no offer route or store yet. The record says so. The tasks that add them have to cover it.
+- Access control and input handling: 17 validly signed tokens with odd or untimely claims (times that are NaN, text, true, null or a list; issued or valid only later; no or a non-text subject; an audience; content that is not an object) were all 401. Six variants of the sign-in path gave no way past the token check.
 - No secret or personal data was found in the diff, and no dependency was added.
-- The files in the diff are the task's declared files, its record and the earlier review. The record's one deviation, Q1 (RSA key size), names an answer recorded on mk47app/mk47app-api#8, given by the decider bot and not by the owner. It stays open for the tech lead.
+- The files in the diff are the task's declared files, its record and the earlier review. The record matches the diff. Its one deviation, Q1 (RSA key size), names an answer on mk47app/mk47app-api#8, given by the decider bot and not by the owner. The start-up check still accepts a key shorter than 2048 bits; this stays open for the tech lead, before anyone but the test operator uses the service or it is deployed.
 
 ## manifest
 
@@ -39,26 +39,15 @@ Checked at this head:
 {
   "item": "INIT-MK47APP-002",
   "task": "TSK-W1-03",
-  "head": "63705ef454af0d8417d2947a22eca330cd7f2099",
-  "outcome": "findings",
-  "findings": [
-    {
-      "ref": "TCS-061",
-      "severity": "blocking",
-      "finding": "tests/unit/test_auth.py:334-361: the token half of \"no password or token in the reply or logs\" cannot fail. Both forced faults (verify_password, issue_token) happen before a token exists, so the \"eyJ\" check at line 361 has nothing to find. With a line added to a scratch copy of AuthService.sign_in that logs the token once it is issued, both TCS-061 tests and every other TCS test in the file still pass. Fix: add a third fault that happens after the token is issued, for example Clock.server_time raising inside sign_in, with the same assertions. In a scratch copy that test passes on the unchanged code and fails when the token is logged."
-    },
-    {
-      "ref": "REQ-08",
-      "severity": "advisory",
-      "finding": "src/common/auth/auth_middleware.py:58-63: the token is issued with the service's Clock but jwt.decode checks exp and iat against the system time. With Clock set 60 days ahead, sign-in is 200 and its new token is answered 401, so cases that put the service clock under test control (TCS-057 is one) cannot rely on Clock for the token check. Production is not affected, because Clock is the system time there. Fix: check exp and iat against the middleware's Clock, or say in the record how those later cases are to set the time."
-    }
-  ],
+  "head": "1d4348ae3bdd93a3e2585a9c4e3ceef8ce9126e3",
+  "outcome": "pass",
+  "findings": [],
   "sources": [
     {
       "artifact": "task-record",
       "repo": "mk47app/mk47app-api",
       "path": "docs/spec/INIT-MK47APP-002/tasks/TSK-W1-03.md",
-      "commit": "63705ef454af0d8417d2947a22eca330cd7f2099",
+      "commit": "1d4348ae3bdd93a3e2585a9c4e3ceef8ce9126e3",
       "status": "unsigned"
     }
   ],
@@ -71,7 +60,7 @@ Checked at this head:
   ],
   "handoff": {
     "stage": "review-change",
-    "outcome": "findings"
+    "outcome": "pass"
   }
 }
 ```
