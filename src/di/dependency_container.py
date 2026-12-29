@@ -2,19 +2,21 @@
 
 from injector import Injector
 
+from src.business_services.auth_service import AuthService
 from src.business_services.base_business_service import BaseBusinessService
+from src.di.modules.business_services_module import BusinessServicesModule
 from src.infra_services.base_infra_service import BaseInfraService
 
-# Kept in step with the modules under src/di/modules. There is no service yet.
+# Kept in step with the modules under src/di/modules.
 _INFRA_SERVICE_TYPES: tuple[type[BaseInfraService], ...] = ()
-_BUSINESS_SERVICE_TYPES: tuple[type[BaseBusinessService], ...] = ()
+_BUSINESS_SERVICE_TYPES: tuple[type[BaseBusinessService], ...] = (AuthService,)
 
 _container: Injector | None = None
 
 
 def configure_container() -> Injector:
     global _container
-    _container = Injector()
+    _container = Injector([BusinessServicesModule()])
     return _container
 
 
