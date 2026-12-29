@@ -456,8 +456,13 @@ class _Collected(logging.Handler):
 def test_tcs_065_no_reply_and_no_log_line_holds_what_was_sent(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """TCS-065: at the most detailed level, over sign-in, a record, each refusal and bad bodies."""
+    """TCS-065: at the most detailed level, over sign-in, a record, each refusal and bad bodies.
+
+    Also two sendings the store itself refuses: its error names what was sent.
+    """
     mark = f"distinct-{uuid.uuid4().hex}"
+    # Short: the driver cuts a long value in its message, which would hide a leak from the check.
+    cut_proof = uuid.uuid4().hex[:12]
     collected = _Collected()
     replies: list[Reply] = []
     with _running(tmp_path, APP_LOG_LEVEL="TRACE") as service:
@@ -489,6 +494,14 @@ def test_tcs_065_no_reply_and_no_log_line_holds_what_was_sent(
             replies.append(service.send(f'{{"items": "items-{mark}"'.encode()))
             replies.append(service.record(_offer(**marked), token="refused.token.value"))
             assert [reply.status for reply in replies] == [401, 401, 200] + [422] * 10 + [401]
+            kept_id = offers[0]["attempt_id"]
+            store_refused = [
+                service.record(_offer(**marked, attempt_id=kept_id)),
+                service.record(_offer(**marked | {"items": f"{cut_proof} 5 kg rice \ud800"})),
+            ]
+            # How these are answered is not this case's; only that neither is taken as recorded.
+            assert all(reply.status != 200 for reply in store_refused)
+            replies.extend(store_refused)
             rows = service.rows()
             password = service.password
         finally:
@@ -501,9 +514,10 @@ def test_tcs_065_no_reply_and_no_log_line_holds_what_was_sent(
     password_hash_prefix = "scrypt"
     private_key = (tmp_path / "private.pem").read_text().splitlines()[1]
     secrets = [mark, password, token, USERNAME, private_key, "2031-05-0", "2001-02-0"]
+    secrets += [kept_id, cut_proof]
     assert len(rows) == 1
+    assert [given for given in secrets if given in logs] == []
     for given in secrets:
-        assert given not in logs
         for reply in replies:
             assert given.encode() not in reply.body
     assert password_hash_prefix not in logs
