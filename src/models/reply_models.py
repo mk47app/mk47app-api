@@ -47,11 +47,18 @@ class OutcomeReply(BaseModel):
     server_time: str
 
     @classmethod
+    def recorded(cls, server_time: str) -> Self:
+        return cls(outcome=OutcomeType.RECORDED, problems=[], server_time=server_time)
+
+    @classmethod
     def refused(cls, code: ProblemCodeType, server_time: str) -> Self:
         """A refusal with one problem that names no part."""
-        return cls(
-            outcome=OutcomeType.REFUSED, problems=[Problem(code=code)], server_time=server_time
-        )
+        return cls.refused_for([Problem(code=code)], server_time)
+
+    @classmethod
+    def refused_for(cls, problems: list[Problem], server_time: str) -> Self:
+        """A refusal that lists every thing wrong."""
+        return cls(outcome=OutcomeType.REFUSED, problems=problems, server_time=server_time)
 
     def wire(self) -> dict[str, object]:
         """The JSON body. A problem that names no part has no `part` member at all."""
