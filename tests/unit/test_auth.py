@@ -34,6 +34,7 @@ from src.configs.settings import AppSettings, ServiceSettings
 from src.di import dependency_container
 from src.logging.setup import get_logger
 from src.utils.clock import Clock
+from tests._helpers.database import server_url
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "make_password_hash.py"
@@ -169,6 +170,8 @@ def configured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Configured:
         "JWT_PUBLIC_KEY_PATH": str(tmp_path / "public.pem"),
         "OPERATOR_USERNAME": USERNAME,
         "OPERATOR_PASSWORD_HASH": hash_password(password),
+        # The service checks the database as it starts; sign-in writes nothing to it.
+        "DATABASE_URL": server_url(),
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)

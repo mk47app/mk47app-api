@@ -10,6 +10,8 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from sqlalchemy import make_url
+from sqlalchemy.exc import ArgumentError
 
 from src.common.auth.password_hash import parse_password_hash
 
@@ -91,7 +93,7 @@ class AppSettings(BaseModel):
 
 
 class ServiceSettings(BaseModel):
-    """The test shop, the test operator and the token keys. None has a value in code.
+    """The test shop, the test operator, the token keys and the database. None has a value in code.
 
     A refusal names the setting and never its value.
     """
@@ -108,6 +110,8 @@ class ServiceSettings(BaseModel):
     shop_time_zone: str = Field(validation_alias="SHOP_TIME_ZONE")
     jwt_private_key_path: str = Field(validation_alias="JWT_PRIVATE_KEY_PATH")
     jwt_public_key_path: str = Field(validation_alias="JWT_PUBLIC_KEY_PATH")
+    # Holds the database password.
+    database_url: str = Field(validation_alias="DATABASE_URL", repr=False)
     # Both absent or blank means that no operator is set up yet (SDC-09).
     operator_username: str | None = Field(default=None, validation_alias="OPERATOR_USERNAME")
     operator_password_hash: str | None = Field(
@@ -125,6 +129,17 @@ class ServiceSettings(BaseModel):
     def _not_blank(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("is blank")
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _asyncpg_url(cls, value: str) -> str:
+        try:
+            driver = make_url(value).drivername
+        except (ArgumentError, ValueError):
+            driver = None
+        if driver != "postgresql+asyncpg":
+            raise ValueError("is not a postgresql+asyncpg URL")
         return value
 
     @field_validator("shop_time_zone")
