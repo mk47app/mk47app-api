@@ -49,6 +49,11 @@ def remove_default_422(app: FastAPI) -> None:
                 default = operation["responses"].get("422", {})
                 if "HTTPValidationError" in str(default):
                     del operation["responses"]["422"]
+        # The framework's two schemas go with it. The first refers to the second.
+        components = schema.get("components", {}).get("schemas", {})
+        for name in ("HTTPValidationError", "ValidationError"):
+            if f"#/components/schemas/{name}" not in str(schema):
+                components.pop(name, None)
         return schema
 
     app.openapi = openapi

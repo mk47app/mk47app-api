@@ -335,7 +335,6 @@ def test_tcs_060_with_no_operator_every_sign_in_and_token_is_refused(
 def test_tcs_061_a_fault_during_sign_in_shows_no_detail(
     failing: str,
     configured: Configured,
-    service: Service,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -346,13 +345,17 @@ def test_tcs_061_a_fault_during_sign_in_shows_no_detail(
         raise RuntimeError(detail)
 
     monkeypatch.setattr(f"src.business_services.auth_service.{failing}", fault)
-    capsys.readouterr()
 
-    reply = service.sign_in(USERNAME, configured.password)
+    # Started here, not by a fixture, so that the log sinks write to the captured streams.
+    with _running() as service:
+        reply = service.sign_in(USERNAME, configured.password)
 
     assert reply.status == 500
     assert reply.body == b"Internal Server Error"
+    # Read after the service has stopped: the server logs the traceback after it sends the reply.
     output = capsys.readouterr()
+    # The logged fault shows that the logs were captured; an empty capture fails.
+    assert detail in output.err
     for text in (output.out, output.err):
         assert configured.password not in text
         assert "eyJ" not in text
@@ -485,6 +488,7 @@ def test_the_api_description_has_no_framework_422(configured: Configured) -> Non
 
     assert set(schema["paths"]) == {LOGIN}
     assert "422" not in schema["paths"][LOGIN]["post"]["responses"]
+    assert not {"HTTPValidationError", "ValidationError"} & set(schema["components"]["schemas"])
 
 
 class ProbeBody(BaseModel):
