@@ -22,16 +22,24 @@ model: claude-sonnet-5-6
 a complete offer as one row with who and when. Serves BEH-01 to BEH-04, BEH-08, BEH-10, BEH-11 and REQ-01, REQ-02, REQ-03,
 REQ-07, REQ-09, REQ-10, REQ-11, and the rejected-body part of REQ-04.
 
-The code commit `6fff24f` came from an earlier run whose record was refused. This run checked it, found no fault in
-the source within this task, and changed one test: TCS-064 compared `app.routes`, which does not list the routes of an
+A failed statement or commit of the store is answered 500 as before, and logs only the error's class and SQLSTATE
+(`src/api/v1/error_handlers.py`).
+
+The code commit `6fff24f` came from an earlier run whose record was refused. The run that first wrote this record
+checked it, reported no fault in the source within this task, and changed one test: TCS-064 compared `app.routes`, which does not list the routes of an
 included router, so its "only two routes" line passed whatever was mounted. It now lists every served route, and failed
 against a copy with a third route left out of the API description.
+
+The review of `2a2c72b` then found a fault that report missed: a failed write reached the log with submitted values.
+This run fixed it and extended the TCS-065 test with the two sendings the store refuses. Before the fix that test
+failed: the sent `attempt_id` and the marked text of the part were both in the logs.
 
 ## cases
 
 "Failed first" was shown by this run: the test files of `6fff24f` run against the code of the base (`90e71cc`) gave
 21 failures out of 21 in the integration file, a failed import of the offer service in the unit file, and a failure of the
-API description test in `test_auth.py`.
+API description test in `test_auth.py`. The two sendings added to TCS-065 after the review were seen failing against
+the source of `2cccb4b`, before the change to `error_handlers.py`.
 
 | Case | Test | Failed first |
 |---|---|---|
@@ -47,7 +55,7 @@ API description test in `test_auth.py`.
 | TCS-072 | `tests/integration/test_record_offer.py::test_tcs_072_only_yyyy_mm_dd_is_read_as_a_date` | yes |
 | TCS-083 | `tests/integration/test_record_offer.py::test_tcs_083_part_is_present_only_where_the_contract_names_one` | yes |
 
-Proof at this head: `make test` against a temporary PostgreSQL 16, 238 passed. `make check` clean (black, ruff, pyright,
+Proof at this head: `make test` against a temporary PostgreSQL 16, 238 passed, run again after the fix. `make check` clean (black, ruff, pyright,
 import-linter). No migration was applied.
 
 ## deviations
@@ -118,13 +126,15 @@ exact set of described paths.
     "src/app.py",
     "src/di/dependency_container.py",
     "src/di/modules/business_services_module.py",
+    "src/api/v1/error_handlers.py",
     "tests/unit/test_offer_rules.py",
     "tests/integration/test_record_offer.py",
     "tests/unit/test_auth.py"
   ],
   "commits": [
     "6fff24f6ca13f71a549dd55f3c21dd02a6c005c3",
-    "6cb0f31681c37c66fb7f9b35c832051c4fff1f30"
+    "6cb0f31681c37c66fb7f9b35c832051c4fff1f30",
+    "483358c5bb14dac7214f87fccb20e0f063cd1507"
   ],
   "deviations": [
     {
@@ -175,7 +185,9 @@ exact set of described paths.
     "constitution/python-imports.mdc",
     "constitution/logging-loguru.mdc",
     "constitution/pydantic-schemas.mdc",
-    "constitution/architecture.mdc"
+    "constitution/architecture.mdc",
+    "src/logging/setup.py",
+    "src/exceptions/base.py"
   ],
   "sources": [
     {
@@ -216,12 +228,12 @@ exact set of described paths.
     {
       "source": "task-split",
       "what": "the lookup of a kept offer, keep_by, the unstorable-character reply and the store-failure replies (spec behaviour steps 3, 5 and 6) are not built here; they are TSK-W2-03's",
-      "effect": "at this head, checked by a probe: a repeat of a kept attempt, an unpaired surrogate and U+0000 in a new attempt are answered 500 with no contract body, and an attempt past its keep_by is recorded; none of the probe's sent values was logged; the record route must not be used before TSK-W2-03"
+      "effect": "at this head a repeat of a kept attempt, an unpaired surrogate and U+0000 in a new attempt are answered 500 with no contract body, and an attempt past its keep_by is recorded; the record route must not be used before TSK-W2-03. This callout first said that none of the probe's sent values was logged; that was untrue, as the review showed. Probe after the fix: the service over HTTP on a temporary PostgreSQL 16, its whole stdout and stderr written to a file, at INFO and TRACE, in text and JSON log format; a repeat, a surrogate in a short part and in a part of over 5000 characters, U+0000, and a past keep_by, each with its own marker. With the source of 2cccb4b the repeat logged the sent attempt_id and both surrogate sendings logged the part's marker (U+0000 did not); with the fix no marker and neither the repeated attempt_id nor another sent attempt_id was in any capture, and there was no traceback"
     },
     {
       "source": "author",
       "what": "keep_by with a leap second (seconds 60), which RFC 3339 allows, is answered 422 INVALID_REQUEST",
-      "effect": "for the review to check"
+      "effect": "the review rated it advisory; left as is: the spec and the contract name the format but not which instant a leap second is read as, so the tech lead can state the reading"
     },
     {
       "source": "author",
@@ -242,6 +254,21 @@ exact set of described paths.
       "source": "author",
       "what": "the body of question Q1 was written by this run from the answer's comment; the earlier run asked it",
       "effect": "the answer and its author are as the comment states; the option wording is a reconstruction"
+    },
+    {
+      "source": "author",
+      "what": "the store handler covers SQLAlchemyError only; a fault outside it, such as a connection that cannot be opened and is raised unwrapped, still goes unhandled and is logged with its traceback",
+      "effect": "not probed; TSK-W2-03 builds the store-failure replies and has to keep the store's error text out of the logs when it catches these errors itself"
+    },
+    {
+      "source": "author",
+      "what": "the comment in src/infra_services/postgres_service.py says hidden parameters keep every submitted value out of errors and log lines; the driver's own message is not covered",
+      "effect": "the file is not one this task declares, so the comment is unchanged"
+    },
+    {
+      "source": "author",
+      "what": "the run after the review took the findings from the review comment on the pull request; it opened this record, this task's manifest entry, spec sections behaviour, interfaces, SDC-06 and SDC-07, the TCS-065 case with the lines around it (TCS-066 and the start of TCS-067, the traceability rows, the start of the TSK-W2-03 entry) and listed file names, spec headings and ticket titles; the runtime had loaded the rules file, global instructions and memory index named above, and the launch message",
+      "effect": "no file under reviews/ was opened and nothing was built from the neighbouring lines"
     }
   ],
   "handoff": {
@@ -261,6 +288,7 @@ exact set of described paths.
         "src/app.py",
         "src/di/dependency_container.py",
         "src/di/modules/business_services_module.py",
+        "src/api/v1/error_handlers.py",
         "tests/unit/test_offer_rules.py",
         "tests/integration/test_record_offer.py",
         "tests/unit/test_auth.py"
