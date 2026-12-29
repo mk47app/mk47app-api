@@ -5,10 +5,13 @@ from injector import Injector
 from src.business_services.auth_service import AuthService
 from src.business_services.base_business_service import BaseBusinessService
 from src.di.modules.business_services_module import BusinessServicesModule
+from src.di.modules.infra_module import InfraModule
+from src.di.modules.repository_module import RepositoryModule
 from src.infra_services.base_infra_service import BaseInfraService
+from src.infra_services.postgres_service import PostgresService
 
 # Kept in step with the modules under src/di/modules.
-_INFRA_SERVICE_TYPES: tuple[type[BaseInfraService], ...] = ()
+_INFRA_SERVICE_TYPES: tuple[type[BaseInfraService], ...] = (PostgresService,)
 _BUSINESS_SERVICE_TYPES: tuple[type[BaseBusinessService], ...] = (AuthService,)
 
 _container: Injector | None = None
@@ -16,7 +19,7 @@ _container: Injector | None = None
 
 def configure_container() -> Injector:
     global _container
-    _container = Injector([BusinessServicesModule()])
+    _container = Injector([InfraModule(), RepositoryModule(), BusinessServicesModule()])
     return _container
 
 

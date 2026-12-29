@@ -31,6 +31,7 @@ SETTING_NAMES = (
     "SHOP_TIME_ZONE",
     "JWT_PRIVATE_KEY_PATH",
     "JWT_PUBLIC_KEY_PATH",
+    "DATABASE_URL",
     *OPERATOR_NAMES,
 )
 
@@ -80,6 +81,8 @@ def valid_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]
         "JWT_PUBLIC_KEY_PATH": _write(tmp_path / "public.pem", _public_pem(key)),
         "OPERATOR_USERNAME": "test-operator",
         "OPERATOR_PASSWORD_HASH": hash_password(uuid.uuid4().hex),
+        # Building the application connects to no database.
+        "DATABASE_URL": f"postgresql+asyncpg://test:{uuid.uuid4().hex}@127.0.0.1:5432/test",
     }
     for name, value in values.items():
         monkeypatch.setenv(name, value)
@@ -215,6 +218,42 @@ def test_tcs_067_a_public_key_of_another_pair_is_refused(
     assert "JWT_PUBLIC_KEY_PATH" in message
     assert value not in message
     assert "-----BEGIN" not in message
+
+
+@pytest.mark.parametrize("value", [None, "", "   "], ids=["absent", "empty", "spaces"])
+def test_tcs_074_a_missing_or_blank_database_url_is_refused(
+    value: str | None, valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TCS-074: the database URL is absent or blank."""
+    _set(monkeypatch, "DATABASE_URL", value)
+
+    message = _refusal()
+
+    assert "DATABASE_URL" in message
+    assert valid_env["DATABASE_URL"] not in message
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "not a url {secret}",
+        "postgresql://test:{secret}@127.0.0.1:5432/test",
+        "sqlite+aiosqlite:///{secret}",
+        "postgresql+asyncpg://test:{secret}@127.0.0.1:port/test",
+    ],
+    ids=["not a URL", "another driver", "another store", "bad port"],
+)
+def test_an_unusable_database_url_is_refused(
+    template: str, valid_env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spec § acceptance-tests ACT-13: an unusable value is refused, naming only the setting."""
+    secret = uuid.uuid4().hex
+    monkeypatch.setenv("DATABASE_URL", template.format(secret=secret))
+
+    message = _refusal()
+
+    assert "DATABASE_URL" in message
+    assert secret not in message
 
 
 @pytest.mark.parametrize(

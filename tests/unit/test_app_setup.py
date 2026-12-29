@@ -164,6 +164,8 @@ def service_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterato
     monkeypatch.setenv("SHOP_TIME_ZONE", "Europe/London")
     monkeypatch.setenv("JWT_PRIVATE_KEY_PATH", str(private_path))
     monkeypatch.setenv("JWT_PUBLIC_KEY_PATH", str(public_path))
+    # Never connected to: the lifespan test replaces the infrastructure services.
+    monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://127.0.0.1:5432/test")
     ServiceSettings.reset_instance()
     yield
     ServiceSettings.reset_instance()

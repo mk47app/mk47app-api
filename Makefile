@@ -18,7 +18,9 @@ types:
 layers:
 	.venv/bin/lint-imports
 
+# The store is tested against a real PostgreSQL 16; without one the run fails and skips nothing.
 test:
+	@test -n "$$TEST_DATABASE_URL" || { echo "TEST_DATABASE_URL is not set" >&2; exit 1; }
 	.venv/bin/pytest tests/ -v --ignore=tests/debug/ --ignore=tests/verify/ --ignore=tests/e2e/
 
 # Exports .env, when there is one, into the service environment.
